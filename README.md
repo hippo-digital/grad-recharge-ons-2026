@@ -52,6 +52,7 @@ them does not verify MongoDB transactions or concurrent submissions.
 | `tests/test_survey_state_cli.py` | `survey-state set` open/close, invalid input, missing configuration and storage errors, using a store double. |
 | `tests/test_status_pages.py` | Already completed and Survey closed pages: status codes, `no-store`, and structural accessibility (language, title, skip link, single `main` and `h1`, assistive panel text, no submission controls). |
 | `tests/test_survey_integration.py` | Helper responses and end-to-end lockout journeys with the in-memory store. |
+| `tests/test_demo.py` | Demonstration routes: disabled by default and outside development, local only, form token, and every demonstration journey. |
 | `tests/test_mongo_integration.py` | Real replica-set tests; skipped unless configured. |
 
 The page accessibility tests are structural only. Before release, also check
@@ -71,6 +72,75 @@ fictional records. The tests cover persistence, closure/reopening, unchanged
 submitted answers, simultaneous duplicate submissions, and closure racing with
 submission. They do not test the authenticated web journey.
 
+## Survey state demonstration (local development only)
+
+A demonstration of survey state and submission lockout, for use before
+MongoDB, authentication and the questionnaire are integrated. It is **not** the
+participant journey. It has no sign-in and uses a simplified stand-in
+questionnaire. Its three fictional participants and their answers are held in
+memory and are lost when the server stops or reloads. It never connects to
+MongoDB.
+
+### Launch
+
+PowerShell:
+
+```powershell
+$env:SURVEY_DEMO_ENABLED = "1"
+uv run flask --app survey run --debug
+```
+
+Bash:
+
+```sh
+SURVEY_DEMO_ENABLED=1 uv run flask --app survey run --debug
+```
+
+Open <http://127.0.0.1:5000/demo/>. Every demonstration page shows a red
+"Development demonstration" banner. The homepage at `/` is unchanged.
+
+To turn the demonstration off, stop the server and remove the variable. In
+PowerShell, run `Remove-Item Env:SURVEY_DEMO_ENABLED`.
+
+### Safeguards
+
+- The `/demo` routes are only registered when `SURVEY_DEMO_ENABLED` is exactly
+  `1` **and** the app is in debug or testing mode. Otherwise they return 404,
+  and the app logs a warning if the variable is set without debug mode. Never
+  set this variable in a deployed environment.
+- Requests from addresses other than `127.0.0.1` or `::1` get a 404.
+- Every state-changing action is a POST that needs a random form token, created
+  when the server starts. Requests without it get a 400.
+- The in-memory store exists only inside the demonstration. The real
+  application never falls back to it.
+
+### Demonstration steps
+
+1. **Successful submission:** as Participant A, select *Start the survey as
+   Participant A*, keep the sample answers and select *Save and submit*. The
+   *Answers submitted* confirmation appears.
+2. **Duplicate submission:** select *Back to demonstration controls*, then
+   *Submit the same answers again*. *Already completed* appears.
+3. **Attempted modification:** select *Try to change the submitted answers*.
+   *Already completed* appears, and the stored answers table on the controls
+   page still shows the original answers.
+4. **Returning completed participant:** act as Participant B, then act as
+   Participant A again, and select *Start the survey*. *Already completed*
+   appears instead of the questionnaire.
+5. **Survey closed:** act as Participant B and select *Close the survey*.
+   Select *Start the survey*. *Survey closed* appears (HTTP 403), and
+   Participant B stays *Not submitted*.
+6. **Completed takes precedence:** with the survey still closed, act as
+   Participant A and select *Start the survey*. *Already completed* appears,
+   not *Survey closed*.
+7. **Reopening:** select *Open the survey*. Participant B can now submit.
+   Participant A is still locked.
+8. **Reset:** select *Reset demonstration data*. The survey reopens, all
+   submissions are removed and Participant A is selected.
+
+Entering a value outside 0 to 10 shows an ONS error panel, and nothing is
+submitted.
+
 ## Project structure
 
 | Path | Contents |
@@ -81,6 +151,8 @@ submission. They do not test the authenticated web journey.
 | `survey/mongo_survey_state.py` | MongoDB adapter and environment configuration factory. |
 | `survey/survey_integration.py` | Status responses and final-questionnaire submission helpers. |
 | `survey/survey_state_cli.py` | Registered `survey-state set` operator command. |
+| `survey/demo.py` | Local-development demonstration of survey state; disabled by default. |
+| `survey/templates/demo/` | Templates used only by the demonstration. |
 | `survey/templates/base.html` | The base layout. All pages extend it. |
 | `survey/templates/index.html` | The example page. |
 | `survey/templates/already_completed.html` | Completed-participant status page. |

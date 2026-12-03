@@ -1,0 +1,32 @@
+{% from "components/button/_macro.njk" import onsButton %}
+
+{# A POST form protected by the demonstration form token. #}
+{% macro demo_form(action, text, fields={}, variants=none) %}
+    <form method="post" action="{{ action }}" class="ons-u-mb-s">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% for name, value in fields.items() %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        {{ onsButton({ "text": text, "type": "submit", "variants": variants }) }}
+    </form>
+{% endmacro %}
+
+{% macro answers_table(questions, answers, caption) %}
+    <table class="ons-table">
+        <caption class="ons-table__caption">{{ caption }}</caption>
+        <thead class="ons-table__head">
+            <tr class="ons-table__row">
+                <th scope="col" class="ons-table__header">Question</th>
+                <th scope="col" class="ons-table__header">Answer (0 to 10)</th>
+            </tr>
+        </thead>
+        <tbody class="ons-table__body">
+            {% for key, question in questions.items() %}
+                <tr class="ons-table__row">
+                    <td class="ons-table__cell">{{ question }}</td>
+                    <td class="ons-table__cell">{{ answers[key] }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endmacro %}
