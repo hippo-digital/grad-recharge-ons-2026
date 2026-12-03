@@ -202,6 +202,33 @@ PowerShell, run `Remove-Item Env:SURVEY_DEMO_ENABLED`.
 Entering a value outside 0 to 10 shows an ONS error panel, and nothing is
 submitted.
 
+## Create participant accounts
+
+The survey operations team creates participant accounts in batches. The recruitment team then emails each participant their sign-in details.
+
+You need a `.env` file with `MONGODB_URI`. Then run:
+
+```sh
+uv run python -m survey.generate_participants --batch wave-1 --base-url https://<survey-url>
+```
+
+| Option | Meaning |
+|---|---|
+| `--batch` | Required. A label for this batch, for example `wave-1`. Letters, digits, `-` and `_`. |
+| `--base-url` | Required. The public URL of the survey app. You can set `SURVEY_BASE_URL` instead. |
+| `--count` | The number of accounts. The default is 1000. |
+| `--output` | The CSV file to write. The default is `output/participants-<batch>-<time>.csv`. |
+
+The tool:
+
+- Gives each participant a random ID, for example `K7QM-4XRP-9TBD`, and a random 16-character password. The IDs and passwords do not use characters that are easy to confuse (`0`/`O`, `1`/`I`/`L`).
+- Saves each account in the `participants` collection with the password hashed with Argon2id. The database never holds a plaintext password.
+- Writes a CSV with the columns `participant_id`, `password`, `sign_in_link` and `batch`. The sign-in link fills in the participant ID. It does not contain the password.
+
+Each run adds a new batch. It does not change existing accounts. 1000 accounts take about 40 seconds.
+
+**The CSV contains passwords.** Only its owner can read it, and `output/` is in `.gitignore`. Share it only through an approved secure channel, and delete it after use. If you lose it, you cannot get the passwords back from the database. Create a new batch instead.
+
 ## Project structure
 
 | Path | Contents |
@@ -219,6 +246,9 @@ submitted.
 | `survey/templates/already_completed.html` | Completed-participant status page. |
 | `survey/templates/survey_closed.html` | Closed-survey status page. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
+| `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
+| `survey/auth/participants.py` | Generates participant IDs and passwords. |
+| `survey/auth/passwords.py` | Hashes and checks passwords with Argon2id. |
 | `scripts/update_design_system.py` | Downloads a different version of the Design System templates. |
 | `tests/` | The tests. `conftest.py` has the `app` and `client` fixtures. |
 | `.github/workflows/` | CI workflow location; Isaac owns CI integration. |
