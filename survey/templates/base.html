@@ -4,6 +4,8 @@
     from the ONS CDN.
 
     A page extends this file, sets "page_title" and fills the "main" block.
+    "survey_demo_banner" is only defined for the local development
+    demonstration (survey/demo.py); elsewhere no banner is shown.
     See the Design System for the "pageConfig" options:
     https://service-manual.ons.gov.uk/design-system/foundations/page-template
 #}
@@ -19,5 +21,6 @@
     },
     "footer": {
         "oglLink": true
-    }
+    },
+    "announcementBanner": survey_demo_banner
 } %}

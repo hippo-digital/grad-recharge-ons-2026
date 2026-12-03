@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from flask import Flask
@@ -8,6 +9,7 @@ DESIGN_SYSTEM_TEMPLATES = Path(__file__).parent / "design_system"
 
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
+    app.config["SURVEY_DEMO_ENABLED"] = os.environ.get("SURVEY_DEMO_ENABLED") == "1"
     if config:
         app.config.update(config)
 
@@ -23,7 +25,12 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.lstrip_blocks = True
 
     from survey import routes
+    from survey.demo import init_demo
+    from survey.survey_state_cli import survey_state_cli
 
     app.register_blueprint(routes.bp)
+    app.cli.add_command(survey_state_cli)
+    # Local-development demonstration only; disabled unless explicitly enabled.
+    init_demo(app)
 
     return app

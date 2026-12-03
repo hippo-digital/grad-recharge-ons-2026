@@ -1,14 +1,18 @@
 # ONS Well-being Survey
 
-This is a starter template for the ONS Well-being Survey project. It is a small Flask app. It uses the page layout of the [ONS Design System](https://service-manual.ons.gov.uk/design-system).
+This is a small Flask app for the ONS Well-being Survey project. It uses the page layout of the [ONS Design System](https://service-manual.ons.gov.uk/design-system).
 
-The template contains:
+This branch contains:
 
 - A Flask app factory.
 - The ONS Design System page layout, with a header, a footer and one example page.
-- One test.
+- Survey state decisions, status templates and authentication/questionnaire integration helpers.
+- A MongoDB adapter for final submissions and an operator CLI for opening and closing a survey.
+- Unit and rendering tests, plus optional real MongoDB integration tests.
 
-Change this README as you build your app. A new developer must be able to use it to install, run and test the app.
+The web app currently serves the example page. Authentication and questionnaire
+routes must still be connected to the state service; the helpers do not enforce
+lockout until those routes use them.
 
 ## Requirements
 
@@ -36,6 +40,181 @@ The `--debug` option reloads the app when you change the code. Use it only on yo
 ```sh
 uv run pytest
 ```
+
+Without the `SURVEY_TEST_MONGODB_*` variables, the three real MongoDB tests are
+skipped.
+The remaining tests use mocks, an in-memory fake, or Flask rendering; passing
+them does not verify MongoDB transactions or concurrent submissions.
+
+| Test file | Covers (no live database) |
+|---|---|
+| `tests/test_survey_state.py` | Status precedence, storage failures, atomic submission through the service. |
+| `tests/test_mongo_survey_state.py` | MongoDB adapter against a mocked database: unique index, insert-only submission, no overwrite, duplicate and closed rejection, transaction failure. |
+| `tests/test_survey_state_cli.py` | `survey-state set` open/close, invalid input, missing configuration and storage errors, using a store double. |
+| `tests/test_status_pages.py` | Already completed and Survey closed pages: status codes, `no-store`, and structural accessibility (language, title, skip link, single `main` and `h1`, assistive panel text, no submission controls). |
+| `tests/test_survey_integration.py` | Helper responses and end-to-end lockout journeys with the in-memory store. |
+| `tests/test_demo.py` | Demonstration routes: disabled by default and outside development, local only, form token, and every demonstration journey. |
+| `tests/test_mongo_safety.py` | Safety guards for the real database tests: exact database name, authorised user and roles, cleanup limits, and the order of checks, using a fake client. |
+| `tests/test_mongo_integration.py` | Real MongoDB tests; skipped unless configured. Guarded by `tests/mongo_safety.py`. |
+
+The page accessibility tests are structural only. Before release, also check
+the pages manually with a screen reader, keyboard-only navigation and zoom.
+
+### Real MongoDB integration tests
+
+The three tests in `tests/test_mongo_integration.py` cover persistence, closing
+and reopening, unchanged submitted answers, simultaneous duplicate submissions
+and closure racing with submission, using fictional IDs such as
+`fictional-participant-a`. They do not test the authenticated web journey.
+
+They may only use one authorised database through one authorised user, both set
+in `tests/mongo_safety.py`:
+
+| Setting | Value |
+|---|---|
+| Test database | `survey_state_test_kristina` |
+| Test user | `survey-state-tests-kristina` |
+| User's only role | `readWrite` on `survey_state_test_kristina` |
+
+**Atlas setup.** In Database Access, create the user
+`survey-state-tests-kristina`. Under Specific Privileges, grant only
+`readWrite` on `survey_state_test_kristina`, with no built-in roles. Another
+developer needs their own database and user, and a reviewed change to the
+constants in `tests/mongo_safety.py`.
+
+**Configuration.** Create `.env.test` in the repository root. Git ignores it.
+Do not put the application `MONGODB_URI` in it.
+
+```
+SURVEY_TEST_MONGODB_URI=mongodb+srv://survey-state-tests-kristina:<password>@<cluster-host>/?retryWrites=true&w=majority
+SURVEY_TEST_MONGODB_DATABASE=survey_state_test_kristina
+```
+
+**Safety checks.** Each test does the following, in order, and stops with an
+error at the first failure:
+
+1. Fails if only one variable is set, if the database name is not exactly
+   `survey_state_test_kristina`, if it matches `MONGODB_DATABASE`, or if the
+   test URI equals `MONGODB_URI`. Error messages never include the URI.
+2. Runs the read-only `connectionStatus` command. Fails unless the only
+   connected user is `survey-state-tests-kristina`, its only role is
+   `readWrite` on the test database, and every privilege is limited to that
+   database.
+3. Lists the test database's collections. Fails without dropping anything if
+   any collection other than `survey_states` or `survey_submissions` exists.
+4. Drops those two collections, runs the test, then checks and drops them
+   again. A database is never dropped.
+
+**Atlas role check.** In the Atlas "Add New Database User" form, *Read and
+write to any database* may be preselected under Built-in Role. Remove it.
+Adding a Specific Privilege does not replace it, so the user would keep
+`readWriteAnyDatabase` and could change `ons_wellbeing_survey`. The safety
+check refuses that role. Changes to a user's roles can take up to 30 seconds
+on Free clusters.
+
+**Preflight (read-only).** Before running any test, check the configuration
+and the user's roles and privileges. This only runs `connectionStatus`; it
+writes nothing and never prints the URI or password. It prints `OK`, or one
+error listing every refused role and privilege:
+
+```sh
+uv run --env-file .env.test python -c "import os; from pymongo import MongoClient; from tests.mongo_safety import check_configuration, verify_authorised_user; uri, name = check_configuration(os.environ); c = MongoClient(uri, serverSelectionTimeoutMS=5000); verify_authorised_user(c); print('OK: roles and privileges limited to', name); c.close()"
+```
+
+**Run.** pytest and `uv run` do not load `.env` themselves. `--env-file` loads
+only `.env.test`. Run the tests only after the preflight prints `OK`, one at a
+time, not in parallel:
+
+```sh
+git check-ignore -v .env.test
+uv run --env-file .env.test pytest tests/test_mongo_integration.py -v -rs -p no:cacheprovider -k persistence
+uv run --env-file .env.test pytest tests/test_mongo_integration.py -v -rs -p no:cacheprovider
+```
+
+After a run, `survey_state_test_kristina` should contain no collections.
+
+**Verified result.** On 3 December 2026, at commit `62ca823` (before
+`origin/main` was merged), with the preflight printing `OK`:
+
+| Check | Result |
+|---|---|
+| `tests/test_mongo_integration.py` against `survey_state_test_kristina` | 3 passed, 0 skipped |
+| Full suite with `.env.test` loaded | 192 passed, 0 failed, 0 skipped |
+| Collections left in `survey_state_test_kristina` afterwards | none (`[]`) |
+
+This confirms the adapter's transactions, insert-only submission and
+concurrency behaviour against a real Atlas cluster. It does not test the
+authenticated web journey, which is not connected yet. Run the real tests again
+after changes to `survey/mongo_survey_state.py` or `tests/mongo_safety.py`.
+
+## Survey state demonstration (local development only)
+
+A demonstration of survey state and submission lockout, for use before
+MongoDB, authentication and the questionnaire are integrated. It is **not** the
+participant journey. It has no sign-in and uses a simplified stand-in
+questionnaire. Its three fictional participants and their answers are held in
+memory and are lost when the server stops or reloads. It never connects to
+MongoDB.
+
+### Launch
+
+PowerShell:
+
+```powershell
+$env:SURVEY_DEMO_ENABLED = "1"
+uv run flask --app survey run --debug
+```
+
+Bash:
+
+```sh
+SURVEY_DEMO_ENABLED=1 uv run flask --app survey run --debug
+```
+
+Open <http://127.0.0.1:5000/demo/>. Every demonstration page shows a red
+"Development demonstration" banner. The homepage at `/` is unchanged.
+
+To turn the demonstration off, stop the server and remove the variable. In
+PowerShell, run `Remove-Item Env:SURVEY_DEMO_ENABLED`.
+
+### Safeguards
+
+- The `/demo` routes are only registered when `SURVEY_DEMO_ENABLED` is exactly
+  `1` **and** the app is in debug or testing mode. Otherwise they return 404,
+  and the app logs a warning if the variable is set without debug mode. Never
+  set this variable in a deployed environment.
+- Requests from addresses other than `127.0.0.1` or `::1` get a 404.
+- Every state-changing action is a POST that needs a random form token, created
+  when the server starts. Requests without it get a 400.
+- The in-memory store exists only inside the demonstration. The real
+  application never falls back to it.
+
+### Demonstration steps
+
+1. **Successful submission:** as Participant A, select *Start the survey as
+   Participant A*, keep the sample answers and select *Save and submit*. The
+   *Answers submitted* confirmation appears.
+2. **Duplicate submission:** select *Back to demonstration controls*, then
+   *Submit the same answers again*. *Already completed* appears.
+3. **Attempted modification:** select *Try to change the submitted answers*.
+   *Already completed* appears, and the stored answers table on the controls
+   page still shows the original answers.
+4. **Returning completed participant:** act as Participant B, then act as
+   Participant A again, and select *Start the survey*. *Already completed*
+   appears instead of the questionnaire.
+5. **Survey closed:** act as Participant B and select *Close the survey*.
+   Select *Start the survey*. *Survey closed* appears (HTTP 403), and
+   Participant B stays *Not submitted*.
+6. **Completed takes precedence:** with the survey still closed, act as
+   Participant A and select *Start the survey*. *Already completed* appears,
+   not *Survey closed*.
+7. **Reopening:** select *Open the survey*. Participant B can now submit.
+   Participant A is still locked.
+8. **Reset:** select *Reset demonstration data*. The survey reopens, all
+   submissions are removed and Participant A is selected.
+
+Entering a value outside 0 to 10 shows an ONS error panel, and nothing is
+submitted.
 
 ## Create participant accounts
 
@@ -70,15 +249,23 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 |---|---|
 | `survey/__init__.py` | The app factory, `create_app()`. |
 | `survey/routes.py` | The pages of the app. |
+| `survey/survey_state.py` | State outcomes, persistence interface and service. |
+| `survey/mongo_survey_state.py` | MongoDB adapter and environment configuration factory. |
+| `survey/survey_integration.py` | Status responses and final-questionnaire submission helpers. |
+| `survey/survey_state_cli.py` | Registered `survey-state set` operator command. |
+| `survey/demo.py` | Local-development demonstration of survey state; disabled by default. |
+| `survey/templates/demo/` | Templates used only by the demonstration. |
 | `survey/templates/base.html` | The base layout. All pages extend it. |
 | `survey/templates/index.html` | The example page. |
+| `survey/templates/already_completed.html` | Completed-participant status page. |
+| `survey/templates/survey_closed.html` | Closed-survey status page. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
 | `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
 | `survey/auth/participants.py` | Generates participant IDs and passwords. |
 | `survey/auth/passwords.py` | Hashes and checks passwords with Argon2id. |
 | `scripts/update_design_system.py` | Downloads a different version of the Design System templates. |
 | `tests/` | The tests. `conftest.py` has the `app` and `client` fixtures. |
-| `.github/workflows/` | Put your GitHub Actions workflows here. |
+| `.github/workflows/` | CI workflow location; Isaac owns CI integration. |
 
 ## Add a page
 
@@ -113,3 +300,173 @@ uv run python scripts/update_design_system.py <version>
 ```
 
 Then run the tests and look at the pages. A new version can change the macro parameters.
+
+## Survey state integration
+
+`survey/survey_state.py` defines `SurveyStateService` and the
+`SurveyStateStore` persistence interface. `get_status(survey_id, participant_id)`
+returns `ELIGIBLE`, `COMPLETED`, `CLOSED`, or `STORAGE_FAILURE`; completed
+participants take precedence over a closed survey. This status is for display
+only, not authorization to submit. `submit_final_answers(survey_id,
+participant_id, answers)` returns `SUBMITTED`, `COMPLETED`, `CLOSED`, or
+`STORAGE_FAILURE`.
+
+`MongoSurveyStateStore` implements this persistence interface. It creates a
+unique index on `(survey_id, participant_id)` and uses a transaction to check
+completion and availability before inserting the answers and a UTC submission
+timestamp. The transaction writes the same survey-state document as the
+open/close operation so concurrent closure conflicts with submission. Existing
+submissions are never updated through this adapter. Completion is represented
+by the submitted record, rather than a separate flag to update later.
+
+### MongoDB configuration and lifecycle
+
+The adapter needs MongoDB with transaction support, such as a replica set.
+Configure the following environment variables in the process running Flask or
+the operator CLI:
+
+| Variable | Purpose |
+|---|---|
+| `MONGODB_URI` | Shared application connection URI, the same variable `survey/database.py` reads. |
+| `MONGODB_DATABASE` | Database name within that connection. Required; there is no default. |
+| `SURVEY_TEST_MONGODB_URI` | Separate test connection for `survey-state-tests-kristina`; used only by the real database tests. Never point it at the shared database. |
+| `SURVEY_TEST_MONGODB_DATABASE` | Must be exactly `survey_state_test_kristina`. |
+
+Provide credentials through a local `.env` file (ignored by git) or the team's
+secrets mechanism; do not commit them or paste credential-bearing URIs into
+shared documentation. The `flask` command loads `.env` automatically because
+`python-dotenv` is installed, so the operator CLI picks these variables up from
+it. The factory reads the process environment directly. Setting Flask config
+keys with these names alone does not configure it.
+
+`survey/database.py` currently uses a fixed database name,
+`ons_wellbeing_survey`. Until it also reads `MONGODB_DATABASE`, set
+`MONGODB_DATABASE=ons_wellbeing_survey` so that both modules use the same
+database. Do not put `SURVEY_DEMO_ENABLED` in `.env`. The application account must be
+able to create the unique index and read/write the two collections.
+
+The stored records are:
+
+| Collection | Fields |
+|---|---|
+| `survey_states` | `_id` (survey ID), `is_open` (boolean), `write_version` (transaction guard). |
+| `survey_submissions` | `survey_id`, `participant_id`, `answers`, `submitted_at` (plus MongoDB `_id`). |
+
+Once configuration is available, compose the existing components:
+
+```python
+from survey.mongo_survey_state import create_mongo_store_from_env
+from survey.survey_state import SurveyStateService
+
+store = create_mongo_store_from_env()
+service = SurveyStateService(store)
+```
+
+The app factory does not currently create or register this service. During
+integration, create it for the application worker and make the same service
+available to authenticated routes. Reuse the connection; call `store.close()`
+when its owner finishes, not after each request using a shared client.
+Construction can raise `SurveyStorageError`, including when index creation
+fails; do not continue with an in-memory fallback that bypasses persistence.
+
+Agree one survey ID across the CLI and both developers' routes. Missing or
+invalid survey availability fails with a storage error; it does not default to
+open. Create the state using the operator command before serving participants.
+
+### Operator open/close commands
+
+With application database configuration set, a trusted operator can run:
+
+```sh
+uv run flask --app survey survey-state set wellbeing closed
+uv run flask --app survey survey-state set wellbeing open
+uv run flask --app survey survey-state set wellbeing closed
+```
+
+Replace `wellbeing` with the agreed survey ID. The first command creates the
+state if needed. Reopening does not remove submissions or unlock completed
+participants. Access to this command and its database credentials is an
+operator responsibility; there is no participant-facing open/close endpoint.
+
+### Farah: magic-link authentication handoff
+
+- Supply a stable, trusted `participant_id` after successful magic-link
+  authentication, using the same identifier when a participant returns. Agree
+  its string representation with the questionnaire and persistence code.
+- Obtain the identifier from verified authentication/session state, not a
+  submitted form or query parameter. The state helper does not authenticate it.
+- After authentication, and before allowing access to protected survey pages,
+  call `check_participant_status(service, survey_id, participant_id)` inside
+  the Flask request context. Return a response when one is provided; only
+  `None` means the caller should continue to the questionnaire.
+
+```python
+from survey.survey_integration import check_participant_status
+
+# service, survey_id and participant_id come from the agreed integration.
+response = check_participant_status(service, survey_id, participant_id)
+if response is not None:
+    return response
+# Continue the authenticated route.
+```
+
+Farah's database handoff must also confirm the connection configuration,
+transaction support, access permissions and shared collection/identifier
+contract. The adapter's submitted record is the completion lookup source.
+
+### Sadeed: questionnaire handoff
+
+- Use Farah's trusted `participant_id` and the same survey ID and service.
+- Own the four fixed question keys, server-side validation of 0–10 responses,
+  agreed blank-answer behaviour, and edits to draft answers before final Save.
+- On final Save, pass the complete validated answer mapping to
+  `submit_questionnaire(service, survey_id, participant_id, answers)`. The
+  helper checks exactly four nonempty string keys; it does not validate the
+  question identities or response values.
+- Use this call as the final persistence boundary. Do not save answers or set
+  a separate completion flag before or after it. A prior eligibility check is
+  for display and cannot authorize the final write.
+- Handle the returned outcome as below. Only show success after `SUBMITTED`.
+
+| Outcome | Route behaviour |
+|---|---|
+| `SUBMITTED` | Navigate to the questionnaire's confirmation page. |
+| `COMPLETED` | Return `status_response(outcome)` to show Already completed. |
+| `CLOSED` | Return `status_response(outcome)` to show Survey closed (HTTP 403). |
+| `STORAGE_FAILURE` | Return an unavailable response (HTTP 503); preserve draft answers and do not claim success. |
+
+Import `submit_questionnaire` and `status_response` from
+`survey.survey_integration`, and `SurveyOutcome` from `survey.survey_state`.
+Terminal helper responses use `Cache-Control: no-store`.
+
+A submission storage failure can mean the commit outcome is unknown, not that
+the write definitely failed. Do not automatically resubmit, clear answers, or
+mark the participant incomplete. Reconcile stored completion after recovery
+before deciding what the participant should see next.
+
+### Remaining integration verification
+
+Farah owns provisioning and magic-link authentication; Sadeed owns the
+questionnaire. Their routes and the shared service lifecycle still need to be
+connected. The real database tests pass (see *Verified result* above). Next,
+verify the authenticated journey, returning completed users,
+duplicate Save, closure before Save, and failure recovery. Isaac owns the CI
+pipeline; this branch's local test result does not establish the result of an
+integrated CI run.
+
+Integration checklist:
+
+1. Farah confirms the replica-set connection, database name, account
+   permissions and `participant_id` format, and provides a dedicated test URI.
+2. Done on 3 December 2026: the three real MongoDB integration tests passed,
+   with none skipped. Run them again after changes to the adapter or guards.
+3. Agree the survey ID and create its state with `survey-state set <id> open`
+   in each environment.
+4. Create one `SurveyStateService` per application worker and make it
+   available to Farah's and Sadeed's routes.
+5. Farah calls `check_participant_status` after magic-link sign-in.
+6. Sadeed calls `submit_questionnaire` on final Save and handles every outcome
+   in the table above.
+7. Verify the journeys in a browser against the test database: first
+   submission, returning completed participant, double Save, closure before
+   Save, reopening, and database unavailable.
