@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Sign-out could not be completed" %}
+
+{% block main %}
+    <h1>Sign-out could not be completed</h1>
+    {% call onsPanel({ "variant": "warn" }) %}
+        <p>We could not confirm that your session has ended on our servers.</p>
+        <p>This browser no longer holds your session. If you are using a shared device, close all browser windows now.</p>
+    {% endcall %}
+{% endblock %}

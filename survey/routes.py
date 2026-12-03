@@ -5,9 +5,13 @@ from functools import wraps
 from flask import (
     Blueprint,
     abort,
+    current_app,
+    g,
+    make_response,
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 
@@ -17,6 +21,7 @@ from survey.journey import (
     JourneyUnavailable,
     ParticipantNotSignedIn,
     current_journey,
+    session_identity,
 )
 from survey.questions import QUESTIONS
 from survey.survey_integration import (
@@ -34,7 +39,15 @@ bp = Blueprint("survey", __name__)
 
 # Pages that show or accept a participant's answers. Every response from
 # them, including redirects and error pages, must not be cached.
-JOURNEY_ENDPOINTS = {"survey.question", "survey.check_answers", "survey.confirmation"}
+JOURNEY_ENDPOINTS = {
+    "survey.question",
+    "survey.check_answers",
+    "survey.confirmation",
+    "survey.sign_out",
+    "survey.signed_out",
+}
+# Set in the cleared session only after the server confirmed revocation.
+SIGNED_OUT = "_signed_out"
 QUESTION_KEYS = tuple(question_data["key"] for question_data in QUESTIONS)
 # Only the values the radios send: "0" to "10", with no signs, spaces,
 # leading zeros, decimals or non-ASCII digits.
@@ -111,6 +124,30 @@ def never_cache_journey_pages(response):
     if request.endpoint in JOURNEY_ENDPOINTS:
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@bp.before_request
+def note_signed_in_participant():
+    """Decide whether this page shows "Sign out". Display only.
+
+    Needs only a usable session and the identity provider, not the survey or
+    draft storage, so the homepage and the service-unavailable page show it
+    too. Access to participant pages is still checked by current_journey().
+    """
+    g.participant_signed_in = False
+    if request.endpoint in ("survey.sign_out", "survey.signed_out"):
+        return
+    try:
+        _identity, participant_id = session_identity()
+    except JourneyUnavailable:
+        return
+    g.participant_signed_in = participant_id is not None
+
+
+@bp.app_context_processor
+def sign_out_control():
+    """Show the sign-out control only to a verified, signed-in participant."""
+    return {"show_sign_out": g.get("participant_signed_in", False)}
 
 
 @bp.get("/")
@@ -245,3 +282,53 @@ def confirmation(journey):
         # Nothing has been submitted, so there is nothing to confirm.
         return redirect(url_for("survey.check_answers"))
     return status_response(outcome)
+
+
+@bp.route("/sign-out", methods=["GET", "POST"])
+def sign_out():
+    """GET asks for confirmation; only a POST with the form token signs out."""
+    try:
+        identity, participant_id = session_identity()
+    except JourneyUnavailable as exc:
+        logger.error("Sign-out unavailable: %s", exc)
+        return service_unavailable_response()
+
+    if request.method == "GET":
+        if participant_id is None:
+            return sign_in_required_response()
+        return render_template("sign_out.html")
+
+    if not csrf_token_is_valid():
+        abort(400)
+    if participant_id is None:
+        # Nobody is signed in, so there is no sign-out to confirm.
+        session.clear()
+        return sign_in_required_response()
+    # Revoke the server-side session first, so a replayed copy of the old
+    # cookie is refused. Any exception means revocation is not confirmed.
+    try:
+        identity.end_session()
+        revoked = True
+    except Exception as exc:
+        logger.error("Could not revoke the session on sign-out (%s)", error_types(exc))
+        revoked = False
+    # Either way, this browser stops holding the session and its form token.
+    session.clear()
+    if revoked:
+        session[SIGNED_OUT] = True
+        response = redirect(url_for("survey.signed_out"), code=303)
+    else:
+        response = make_response(render_template("sign_out_failed.html"), 503)
+    # Only this origin's HTTP cache. Cookies and storage are not cleared this
+    # way: "cookies" applies to the whole registrable domain, which could sign
+    # people out of other services on a shared domain (docs/data-privacy.md).
+    response.headers["Clear-Site-Data"] = '"cache"'
+    return response
+
+
+@bp.get("/signed-out")
+def signed_out():
+    """Confirm sign-out only straight after a successful one."""
+    if not current_app.secret_key or not session.pop(SIGNED_OUT, False):
+        return redirect(url_for("survey.index"))
+    return render_template("signed_out.html")

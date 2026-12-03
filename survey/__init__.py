@@ -45,11 +45,23 @@ def create_app(
     from survey.csrf import csrf_token
     from survey.demo import init_demo
     from survey.journey import init_journey
+    from survey.log_privacy import install_request_log_redaction
     from survey.survey_state_cli import survey_state_cli
 
     init_journey(
         app, survey_service=survey_service, draft_store=draft_store, identity=identity
     )
+    # Request logs keep the method, path and status but not query strings,
+    # which can carry participant IDs from sign-in links.
+    install_request_log_redaction()
+
+    @app.after_request
+    def no_referrer(response):
+        # Pages load CSS, JavaScript and fonts from the ONS CDN. Without this,
+        # browsers may send the page URL to it in the Referer header.
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
+
     app.jinja_env.globals["csrf_token"] = csrf_token
     app.register_blueprint(routes.bp)
     app.cli.add_command(survey_state_cli)

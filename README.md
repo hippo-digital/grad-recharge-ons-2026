@@ -261,6 +261,7 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/participant_identity.py` | Interface for the signed-in participant's ID; fails closed by default. |
 | `survey/drafts.py` | Interface for server-side draft answers. |
 | `survey/csrf.py` | Form tokens for the questionnaire forms. |
+| `survey/log_privacy.py` | Removes query strings, which can carry participant IDs, from request logs. |
 | `survey/demo.py` | Local-development demonstration of survey state; disabled by default. |
 | `survey/templates/` | The page templates, including the home page and questionnaire flow. |
 | `survey/templates/demo/` | Templates used only by the demonstration. |
@@ -270,6 +271,8 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/templates/survey_closed.html` | Closed-survey status page. |
 | `survey/templates/service_unavailable.html` | Service-unavailable page (HTTP 503). |
 | `survey/templates/sign_in_required.html` | Shown when nobody is signed in (HTTP 401). |
+| `survey/templates/sign_out.html`, `signed_out.html`, `sign_out_failed.html` | Sign-out confirmation, signed-out and failed sign-out pages. |
+| `docs/data-privacy.md` | Participant data, logging, sessions and open privacy decisions. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
 | `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
 | `survey/auth/participants.py` | Generates participant IDs and passwords. |
@@ -486,7 +489,7 @@ Three parts are interfaces, so the team can decide how they work:
 
 | Part | Interface | Default until agreed |
 |---|---|---|
-| Who is signed in | `ParticipantIdentity` in `survey/participant_identity.py`, passed as `create_app(identity=...)` | `AuthenticationNotConfigured`: nobody is signed in. |
+| Who is signed in, and signing out | `ParticipantIdentity` in `survey/participant_identity.py` (`current_participant_id()` and `end_session()`), passed as `create_app(identity=...)` | `AuthenticationNotConfigured`: nobody is signed in. |
 | Draft answers | `DraftStore` in `survey/drafts.py`, passed as `create_app(draft_store=...)` | None: the questionnaire is unavailable. |
 | Form tokens | `survey/csrf.py`, no extra dependency | Enabled. Flask-WTF could replace it. |
 
@@ -499,6 +502,19 @@ Questionnaire responses, including redirects and error pages, are sent with
 `Cache-Control: no-store`. Storage errors are logged by exception type only,
 for example `SurveyStorageError <- OperationFailure`, because driver messages
 can quote participant IDs or connection details.
+
+#### Signing out
+
+Every page shown to a signed-in participant, including the homepage and the
+status and unavailable pages, shows **Sign out**. The link goes to
+`/sign-out`, a confirmation page. Only its form, a POST with the form token,
+signs out. Signing out needs only `FLASK_SECRET_KEY` and the identity
+provider, not the survey or draft storage. It calls the identity provider's
+`end_session()`, which must revoke the session on the server, because
+clearing a cookie does not stop a copied cookie being replayed. If
+`end_session()` fails, the participant sees *Sign-out could not be completed*,
+never *You have signed out*. Drafts are kept after signing out until retention
+is agreed. See [docs/data-privacy.md](docs/data-privacy.md).
 
 #### Outstanding privacy requirements for draft answers
 
