@@ -5,6 +5,8 @@ import pytest
 from survey import create_app
 from survey.survey_state import SurveyOutcome
 
+pytest_plugins = ["pytester"]
+
 
 @pytest.fixture
 def app():

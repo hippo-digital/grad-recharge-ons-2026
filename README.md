@@ -41,7 +41,8 @@ The `--debug` option reloads the app when you change the code. Use it only on yo
 uv run pytest
 ```
 
-Without `SURVEY_TEST_MONGODB_URI`, the three real MongoDB tests are skipped.
+Without the `SURVEY_TEST_MONGODB_*` variables, the three real MongoDB tests are
+skipped.
 The remaining tests use mocks, an in-memory fake, or Flask rendering; passing
 them does not verify MongoDB transactions or concurrent submissions.
 
@@ -53,24 +54,67 @@ them does not verify MongoDB transactions or concurrent submissions.
 | `tests/test_status_pages.py` | Already completed and Survey closed pages: status codes, `no-store`, and structural accessibility (language, title, skip link, single `main` and `h1`, assistive panel text, no submission controls). |
 | `tests/test_survey_integration.py` | Helper responses and end-to-end lockout journeys with the in-memory store. |
 | `tests/test_demo.py` | Demonstration routes: disabled by default and outside development, local only, form token, and every demonstration journey. |
-| `tests/test_mongo_integration.py` | Real replica-set tests; skipped unless configured. |
+| `tests/test_mongo_safety.py` | Safety guards for the real database tests: exact database name, authorised user and roles, cleanup limits, and the order of checks, using a fake client. |
+| `tests/test_mongo_integration.py` | Real MongoDB tests; skipped unless configured. Guarded by `tests/mongo_safety.py`. |
 
 The page accessibility tests are structural only. Before release, also check
 the pages manually with a screen reader, keyboard-only navigation and zoom.
 
-To run the real database tests, supply a dedicated test replica-set URI through
-`SURVEY_TEST_MONGODB_URI`, then run:
+### Real MongoDB integration tests
 
-```sh
-uv run pytest tests/test_mongo_integration.py -v -rs
+The three tests in `tests/test_mongo_integration.py` cover persistence, closing
+and reopening, unchanged submitted answers, simultaneous duplicate submissions
+and closure racing with submission, using fictional IDs such as
+`fictional-participant-a`. They do not test the authenticated web journey.
+
+They may only use one authorised database through one authorised user, both set
+in `tests/mongo_safety.py`:
+
+| Setting | Value |
+|---|---|
+| Test database | `survey_state_test_kristina` |
+| Test user | `survey-state-tests-kristina` |
+| User's only role | `readWrite` on `survey_state_test_kristina` |
+
+**Atlas setup.** In Database Access, create the user
+`survey-state-tests-kristina`. Under Specific Privileges, grant only
+`readWrite` on `survey_state_test_kristina`, with no built-in roles. Another
+developer needs their own database and user, and a reviewed change to the
+constants in `tests/mongo_safety.py`.
+
+**Configuration.** Create `.env.test` in the repository root. Git ignores it.
+Do not put the application `MONGODB_URI` in it.
+
+```
+SURVEY_TEST_MONGODB_URI=mongodb+srv://survey-state-tests-kristina:<password>@<cluster-host>/?retryWrites=true&w=majority
+SURVEY_TEST_MONGODB_DATABASE=survey_state_test_kristina
 ```
 
-These tests create randomly named `survey_state_test_*` databases and drop them
-after each test. The test account needs permission to create indexes, read/write
-test data and drop those databases. Use a separate test environment with
-fictional records. The tests cover persistence, closure/reopening, unchanged
-submitted answers, simultaneous duplicate submissions, and closure racing with
-submission. They do not test the authenticated web journey.
+**Safety checks.** Each test does the following, in order, and stops with an
+error at the first failure:
+
+1. Fails if only one variable is set, if the database name is not exactly
+   `survey_state_test_kristina`, if it matches `MONGODB_DATABASE`, or if the
+   test URI equals `MONGODB_URI`. Error messages never include the URI.
+2. Runs the read-only `connectionStatus` command. Fails unless the only
+   connected user is `survey-state-tests-kristina`, its only role is
+   `readWrite` on the test database, and every privilege is limited to that
+   database.
+3. Lists the test database's collections. Fails without dropping anything if
+   any collection other than `survey_states` or `survey_submissions` exists.
+4. Drops those two collections, runs the test, then checks and drops them
+   again. A database is never dropped.
+
+**Run.** pytest and `uv run` do not load `.env` themselves. `--env-file` loads
+only `.env.test`. Run the tests one at a time, not in parallel:
+
+```sh
+git check-ignore -v .env.test
+uv run --env-file .env.test pytest tests/test_mongo_integration.py -v -rs -p no:cacheprovider -k persistence
+uv run --env-file .env.test pytest tests/test_mongo_integration.py -v -rs -p no:cacheprovider
+```
+
+After a run, `survey_state_test_kristina` should contain no collections.
 
 ## Survey state demonstration (local development only)
 
@@ -224,7 +268,8 @@ the operator CLI:
 |---|---|
 | `MONGODB_URI` | Shared application connection URI, the same variable `survey/database.py` reads. |
 | `MONGODB_DATABASE` | Database name within that connection. Required; there is no default. |
-| `SURVEY_TEST_MONGODB_URI` | Separate test connection; used only by the real database tests. Never point it at the shared database. |
+| `SURVEY_TEST_MONGODB_URI` | Separate test connection for `survey-state-tests-kristina`; used only by the real database tests. Never point it at the shared database. |
+| `SURVEY_TEST_MONGODB_DATABASE` | Must be exactly `survey_state_test_kristina`. |
 
 Provide credentials through a local `.env` file (ignored by git) or the team's
 secrets mechanism; do not commit them or paste credential-bearing URIs into
@@ -352,8 +397,8 @@ Integration checklist:
 
 1. Farah confirms the replica-set connection, database name, account
    permissions and `participant_id` format, and provides a dedicated test URI.
-2. Run `uv run pytest tests/test_mongo_integration.py -v -rs` against the test
-   URI; all three tests must pass, not skip.
+2. Run the real MongoDB integration tests as described above. All three tests
+   must pass, not skip.
 3. Agree the survey ID and create its state with `survey-state set <id> open`
    in each environment.
 4. Create one `SurveyStateService` per application worker and make it
