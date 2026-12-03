@@ -222,14 +222,21 @@ the operator CLI:
 
 | Variable | Purpose |
 |---|---|
-| `SURVEY_MONGODB_URI` | Shared application database connection URI. |
-| `SURVEY_MONGODB_DATABASE` | Database name within that connection. |
-| `SURVEY_TEST_MONGODB_URI` | Separate test connection; used only by the real database tests. |
+| `MONGODB_URI` | Shared application connection URI, the same variable `survey/database.py` reads. |
+| `MONGODB_DATABASE` | Database name within that connection. Required; there is no default. |
+| `SURVEY_TEST_MONGODB_URI` | Separate test connection; used only by the real database tests. Never point it at the shared database. |
 
-Provide credentials through the environment or the team's secrets mechanism;
-do not commit them or paste credential-bearing URIs into shared documentation.
-The factory reads the process environment directly. Setting Flask config keys
-with these names alone does not configure it. The application account must be
+Provide credentials through a local `.env` file (ignored by git) or the team's
+secrets mechanism; do not commit them or paste credential-bearing URIs into
+shared documentation. The `flask` command loads `.env` automatically because
+`python-dotenv` is installed, so the operator CLI picks these variables up from
+it. The factory reads the process environment directly. Setting Flask config
+keys with these names alone does not configure it.
+
+`survey/database.py` currently uses a fixed database name,
+`ons_wellbeing_survey`. Until it also reads `MONGODB_DATABASE`, set
+`MONGODB_DATABASE=ons_wellbeing_survey` so that both modules use the same
+database. Do not put `SURVEY_DEMO_ENABLED` in `.env`. The application account must be
 able to create the unique index and read/write the two collections.
 
 The stored records are:

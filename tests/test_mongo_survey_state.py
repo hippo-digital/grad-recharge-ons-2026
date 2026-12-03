@@ -156,10 +156,80 @@ def test_transaction_failure_has_unknown_outcome(mongo_double):
         store.submit_final_answers("survey", "participant", {})
 
 
-def test_missing_configuration_is_explicit(monkeypatch):
-    monkeypatch.delenv("SURVEY_MONGODB_URI", raising=False)
-    monkeypatch.delenv("SURVEY_MONGODB_DATABASE", raising=False)
-    with pytest.raises(SurveyStorageError, match="SURVEY_MONGODB_URI"):
+@pytest.mark.parametrize(
+    "missing",
+    [("MONGODB_URI",), ("MONGODB_DATABASE",), ("MONGODB_URI", "MONGODB_DATABASE")],
+)
+def test_missing_configuration_is_explicit(monkeypatch, missing):
+    client_class = Mock()
+    monkeypatch.setattr("survey.mongo_survey_state.MongoClient", client_class)
+    monkeypatch.setenv("MONGODB_URI", "mongodb://example.invalid")
+    monkeypatch.setenv("MONGODB_DATABASE", "survey_test")
+    for name in missing:
+        monkeypatch.delenv(name)
+
+    with pytest.raises(
+        SurveyStorageError, match="Set MONGODB_URI and MONGODB_DATABASE"
+    ):
+        create_mongo_store_from_env()
+    client_class.assert_not_called()
+
+
+def test_previous_survey_variable_names_are_not_used(monkeypatch):
+    monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.delenv("MONGODB_DATABASE", raising=False)
+    monkeypatch.setenv("SURVEY_MONGODB_URI", "mongodb://example.invalid")
+    monkeypatch.setenv("SURVEY_MONGODB_DATABASE", "survey_test")
+
+    with pytest.raises(SurveyStorageError, match="MONGODB_URI"):
+        create_mongo_store_from_env()
+
+
+def test_factory_uses_shared_uri_and_configured_database(monkeypatch):
+    client_class = MagicMock()
+    store_class = Mock()
+    monkeypatch.setattr("survey.mongo_survey_state.MongoClient", client_class)
+    monkeypatch.setattr("survey.mongo_survey_state.MongoSurveyStateStore", store_class)
+    monkeypatch.setenv("MONGODB_URI", "mongodb://example.invalid")
+    monkeypatch.setenv("MONGODB_DATABASE", "survey_test")
+
+    store = create_mongo_store_from_env()
+
+    client_class.assert_called_once_with(
+        "mongodb://example.invalid", serverSelectionTimeoutMS=5000
+    )
+    client = client_class.return_value
+    client.__getitem__.assert_called_once_with("survey_test")
+    store_class.assert_called_once_with(client.__getitem__.return_value)
+    assert store is store_class.return_value
+    client.close.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error", [SurveyStorageError("index failed"), OperationFailure("denied")]
+)
+def test_factory_closes_client_when_store_setup_fails(monkeypatch, error):
+    client_class = MagicMock()
+    monkeypatch.setattr("survey.mongo_survey_state.MongoClient", client_class)
+    monkeypatch.setattr(
+        "survey.mongo_survey_state.MongoSurveyStateStore", Mock(side_effect=error)
+    )
+    monkeypatch.setenv("MONGODB_URI", "mongodb://example.invalid")
+    monkeypatch.setenv("MONGODB_DATABASE", "survey_test")
+
+    with pytest.raises(SurveyStorageError):
+        create_mongo_store_from_env()
+    client_class.return_value.close.assert_called_once_with()
+
+
+def test_factory_reports_invalid_uri(monkeypatch):
+    monkeypatch.setattr(
+        "survey.mongo_survey_state.MongoClient", Mock(side_effect=ValueError("bad"))
+    )
+    monkeypatch.setenv("MONGODB_URI", "not-a-uri")
+    monkeypatch.setenv("MONGODB_DATABASE", "survey_test")
+
+    with pytest.raises(SurveyStorageError, match="Could not configure MongoDB"):
         create_mongo_store_from_env()
 
 

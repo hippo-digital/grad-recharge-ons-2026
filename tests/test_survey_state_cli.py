@@ -55,15 +55,16 @@ def test_cli_rejects_unknown_state_without_connecting(app, monkeypatch, state):
 
 
 def test_cli_reports_missing_configuration(app, monkeypatch):
-    monkeypatch.delenv("SURVEY_MONGODB_URI", raising=False)
-    monkeypatch.delenv("SURVEY_MONGODB_DATABASE", raising=False)
+    monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.delenv("MONGODB_DATABASE", raising=False)
 
     result = app.test_cli_runner().invoke(
         args=["survey-state", "set", "survey", "open"]
     )
 
     assert result.exit_code == 1
-    assert "SURVEY_MONGODB_URI" in result.output
+    assert "MONGODB_URI" in result.output
+    assert "MONGODB_DATABASE" in result.output
     assert "Survey state set" not in result.output
 
 

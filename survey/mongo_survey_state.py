@@ -129,10 +129,11 @@ class MongoSurveyStateStore:
 
 
 def create_mongo_store_from_env() -> MongoSurveyStateStore:
-    uri = os.environ.get("SURVEY_MONGODB_URI")
-    database_name = os.environ.get("SURVEY_MONGODB_DATABASE")
+    """Use the team's shared MONGODB_URI with an explicit database name."""
+    uri = os.environ.get("MONGODB_URI")
+    database_name = os.environ.get("MONGODB_DATABASE")
     if not uri or not database_name:
-        raise SurveyStorageError("Set SURVEY_MONGODB_URI and SURVEY_MONGODB_DATABASE")
+        raise SurveyStorageError("Set MONGODB_URI and MONGODB_DATABASE")
     try:
         client = MongoClient(uri, serverSelectionTimeoutMS=5000)
     except (PyMongoError, ValueError) as exc:
