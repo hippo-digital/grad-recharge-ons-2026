@@ -23,7 +23,9 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.lstrip_blocks = True
 
     from survey import routes
+    from survey.survey_state_cli import survey_state_cli
 
     app.register_blueprint(routes.bp)
+    app.cli.add_command(survey_state_cli)
 
     return app

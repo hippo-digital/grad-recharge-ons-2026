@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Survey closed" %}
+
+{% block main %}
+    <h1>Survey closed</h1>
+    {% call onsPanel({ "variant": "info" }) %}
+        <p>This survey is currently closed. You cannot submit your answers at this time.</p>
+    {% endcall %}
+{% endblock %}
