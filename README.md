@@ -2,17 +2,19 @@
 
 This is a small Flask app for the ONS Well-being Survey project. It uses the page layout of the [ONS Design System](https://service-manual.ons.gov.uk/design-system).
 
-This branch contains:
+The app contains:
 
 - A Flask app factory.
-- The ONS Design System page layout, with a header, a footer and one example page.
+- The ONS Design System page layout, with a header and footer.
+- A questionnaire flow with four questions, an answer summary and a confirmation page.
 - Survey state decisions, status templates and authentication/questionnaire integration helpers.
 - A MongoDB adapter for final submissions and an operator CLI for opening and closing a survey.
 - Unit and rendering tests, plus optional real MongoDB integration tests.
 
-The web app currently serves the example page. Authentication and questionnaire
-routes must still be connected to the state service; the helpers do not enforce
-lockout until those routes use them.
+The web app serves the example page and the questionnaire pages. The
+questionnaire does not yet require sign-in or save answers. Authentication and
+questionnaire routes must still be connected to the state service; the helpers
+do not enforce lockout until those routes use them.
 
 ## Requirements
 
@@ -248,12 +250,14 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | Path | Contents |
 |---|---|
 | `survey/__init__.py` | The app factory, `create_app()`. |
-| `survey/routes.py` | The pages of the app. |
+| `survey/routes.py` | The pages and navigation routes of the app. |
+| `survey/questions.py` | The fixed questionnaire wording and scale anchors. |
 | `survey/survey_state.py` | State outcomes, persistence interface and service. |
 | `survey/mongo_survey_state.py` | MongoDB adapter and environment configuration factory. |
 | `survey/survey_integration.py` | Status responses and final-questionnaire submission helpers. |
 | `survey/survey_state_cli.py` | Registered `survey-state set` operator command. |
 | `survey/demo.py` | Local-development demonstration of survey state; disabled by default. |
+| `survey/templates/` | The page templates, including the home page and questionnaire flow. |
 | `survey/templates/demo/` | Templates used only by the demonstration. |
 | `survey/templates/base.html` | The base layout. All pages extend it. |
 | `survey/templates/index.html` | The example page. |

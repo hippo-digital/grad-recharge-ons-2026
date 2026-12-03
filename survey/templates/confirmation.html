@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Your answers have been submitted" %}
+
+{% block main %}
+    {% call onsPanel({
+        "variant": "success",
+        "title": "Your answers have been submitted",
+        "headingLevel": 1
+    }) %}
+        <p>Thank you for taking part. Your answers are saved and can no longer be changed.</p>
+        <p>You can now close this page.</p>
+    {% endcall %}
+{% endblock %}
