@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 import pytest
 from flask import render_template
 
-from survey.survey_integration import status_response
+from survey.survey_integration import sign_in_required_response, status_response
 from survey.survey_state import SurveyOutcome
 
 PAGES = [
@@ -26,6 +26,13 @@ PAGES = [
         403,
         "Survey closed",
         "This survey is currently closed. You cannot submit your answers at this time.",
+    ),
+    (
+        "service_unavailable.html",
+        SurveyOutcome.STORAGE_FAILURE,
+        503,
+        "Service temporarily unavailable",
+        "we could not confirm that they were received. Do not assume they were saved.",
     ),
 ]
 
@@ -143,4 +150,18 @@ def test_status_page_message_is_announced_and_offers_no_submission(
     # The ONS info panel gives screen-reader users a visually hidden prefix.
     assert "Important information:" in normalise(structure.main_text)
     assert message in normalise(structure.main_text)
+    assert structure.controls == []
+
+
+def test_sign_in_required_page(app):
+    with app.test_request_context():
+        response = sign_in_required_response()
+    structure = parse(response.get_data(as_text=True))
+
+    assert response.status_code == 401
+    assert response.headers["Cache-Control"] == "no-store"
+    assert normalise(structure.title) == "Sign in required - ONS Well-being Survey"
+    assert structure.main_count == 1
+    assert structure.headings_in_main == [("h1", "Sign in required")]
+    assert "Important information:" in normalise(structure.main_text)
     assert structure.controls == []

@@ -20,6 +20,22 @@ class SurveyStorageError(Exception):
     """A persistence operation failed or its result could not be determined."""
 
 
+def error_types(exc: BaseException) -> str:
+    """Name the exception and its causes, without their messages.
+
+    Driver error messages can quote stored values, such as a participant ID
+    in a duplicate-key error, or connection details. Logs record only the
+    exception types, for example "SurveyStorageError <- OperationFailure".
+    """
+    names = []
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        names.append(type(exc).__name__)
+        exc = exc.__cause__ or exc.__context__
+    return " <- ".join(names)
+
+
 class SurveyStateStore(Protocol):
     """Persistence interface to be implemented by the shared storage layer.
 
@@ -53,6 +69,11 @@ class SurveyStateService:
     def __init__(self, store: SurveyStateStore) -> None:
         self._store = store
 
+    @property
+    def store(self) -> SurveyStateStore:
+        """The persistence adapter, so the app can refuse test-only stores."""
+        return self._store
+
     def get_status(self, survey_id: str, participant_id: str) -> SurveyOutcome:
         """Return a display decision; submission must recheck state atomically."""
         try:
@@ -66,8 +87,8 @@ class SurveyStateService:
                 raise SurveyStorageError("Invalid availability state returned by store")
             if not is_open:
                 return SurveyOutcome.CLOSED
-        except SurveyStorageError:
-            logger.exception("Could not read survey state")
+        except SurveyStorageError as exc:
+            logger.error("Could not read survey state (%s)", error_types(exc))
             return SurveyOutcome.STORAGE_FAILURE
         return SurveyOutcome.ELIGIBLE
 
@@ -79,8 +100,10 @@ class SurveyStateService:
             outcome = self._store.submit_final_answers(
                 survey_id, participant_id, answers
             )
-        except SurveyStorageError:
-            logger.exception("Could not determine survey submission outcome")
+        except SurveyStorageError as exc:
+            logger.error(
+                "Could not determine survey submission outcome (%s)", error_types(exc)
+            )
             return SurveyOutcome.STORAGE_FAILURE
 
         if outcome not in (

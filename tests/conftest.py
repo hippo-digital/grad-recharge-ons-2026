@@ -21,6 +21,8 @@ def client(app):
 class FakeStore:
     """In-memory SurveyStateStore double; does not model MongoDB concurrency."""
 
+    test_only = True  # create_app refuses it unless TESTING is set
+
     def __init__(self):
         self.open = True
         self.submissions: dict[tuple[str, str], dict[str, object]] = {}

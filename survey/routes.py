@@ -1,8 +1,116 @@
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+import logging
+import re
+from functools import wraps
 
+from flask import (
+    Blueprint,
+    abort,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from survey.csrf import csrf_token_is_valid
+from survey.drafts import DraftStorageError
+from survey.journey import (
+    JourneyUnavailable,
+    ParticipantNotSignedIn,
+    current_journey,
+)
 from survey.questions import QUESTIONS
+from survey.survey_integration import (
+    check_participant_status,
+    service_unavailable_response,
+    sign_in_required_response,
+    status_response,
+    submit_questionnaire,
+)
+from survey.survey_state import SurveyOutcome, error_types
+
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("survey", __name__)
+
+# Pages that show or accept a participant's answers. Every response from
+# them, including redirects and error pages, must not be cached.
+JOURNEY_ENDPOINTS = {"survey.question", "survey.check_answers", "survey.confirmation"}
+QUESTION_KEYS = tuple(question_data["key"] for question_data in QUESTIONS)
+# Only the values the radios send: "0" to "10", with no signs, spaces,
+# leading zeros, decimals or non-ASCII digits.
+ANSWER_PATTERN = re.compile(r"[0-9]|10")
+
+
+def parse_answer(raw: object) -> int | None:
+    """Return the answer as a whole number from 0 to 10, or None if invalid."""
+    if isinstance(raw, str) and ANSWER_PATTERN.fullmatch(raw):
+        return int(raw)
+    return None
+
+
+def is_valid_answer(value: object) -> bool:
+    return type(value) is int and 0 <= value <= 10
+
+
+def first_unanswered(drafts: dict) -> int | None:
+    """Return the number of the first question without a valid answer."""
+    for number, key in enumerate(QUESTION_KEYS, start=1):
+        if not is_valid_answer(drafts.get(key)):
+            return number
+    return None
+
+
+def _journey_or_refusal(check_status):
+    """Return (journey, None) to continue, or (None, response) to refuse."""
+    try:
+        journey = current_journey()
+    except ParticipantNotSignedIn:
+        return None, sign_in_required_response()
+    except JourneyUnavailable as exc:
+        # The messages are fixed strings from survey/journey.py, with no values.
+        logger.error("Participant journey unavailable: %s", exc)
+        return None, service_unavailable_response()
+    if request.method == "POST" and not csrf_token_is_valid():
+        abort(400)
+    if check_status:
+        response = check_participant_status(
+            journey.service, journey.survey_id, journey.participant_id
+        )
+        if response is not None:
+            return None, response
+    return journey, None
+
+
+def participant_page(check_status=True):
+    """Run the view only for a signed-in participant in a working journey.
+
+    The view receives the Journey.
+    """
+
+    def decorator(view):
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            journey, refusal = _journey_or_refusal(check_status)
+            if refusal is not None:
+                return refusal
+            try:
+                return view(journey, *args, **kwargs)
+            except DraftStorageError as exc:
+                logger.error(
+                    "Could not read or save draft answers (%s)", error_types(exc)
+                )
+                return service_unavailable_response()
+
+        return wrapper
+
+    return decorator
+
+
+@bp.after_request
+def never_cache_journey_pages(response):
+    if request.endpoint in JOURNEY_ENDPOINTS:
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @bp.get("/")
@@ -11,16 +119,36 @@ def index():
 
 
 @bp.route("/questions/<int:number>", methods=["GET", "POST"])
-def question(number):
+@participant_page()
+def question(journey, number):
     if number < 1 or number > len(QUESTIONS):
         abort(404)
 
-    if request.method == "POST":
-        if number == len(QUESTIONS):
-            return redirect(url_for("survey.check_answers"))
-        return redirect(url_for("survey.question", number=number + 1))
+    drafts = journey.drafts.get_answers(journey.survey_id, journey.participant_id)
+    # Earlier questions must be answered before later ones.
+    missing = first_unanswered(drafts)
+    if missing is not None and number > missing:
+        return redirect(url_for("survey.question", number=missing))
 
     question_data = QUESTIONS[number - 1]
+    has_error = False
+
+    if request.method == "POST":
+        answer = parse_answer(request.form.get("answer"))
+        if answer is None:
+            has_error = True
+        else:
+            journey.drafts.save_answer(
+                journey.survey_id, journey.participant_id, question_data["key"], answer
+            )
+            drafts[question_data["key"]] = answer
+            changing = request.args.get("change") == "1"
+            if number == len(QUESTIONS) or (
+                changing and first_unanswered(drafts) is None
+            ):
+                return redirect(url_for("survey.check_answers"))
+            return redirect(url_for("survey.question", number=number + 1))
+
     radios = [
         {
             "id": f"answer-{value}",
@@ -35,21 +163,48 @@ def question(number):
         }
         for value in range(11)
     ]
-    has_error = request.args.get("error") == "1"
 
-    return render_template(
-        "question.html",
-        question=question_data,
-        number=number,
-        radios=radios,
-        has_error=has_error,
+    return (
+        render_template(
+            "question.html",
+            question=question_data,
+            number=number,
+            total=len(QUESTIONS),
+            radios=radios,
+            selected=drafts.get(question_data["key"]),
+            has_error=has_error,
+        ),
+        400 if has_error else 200,
     )
 
 
 @bp.route("/check-answers", methods=["GET", "POST"])
-def check_answers():
+@participant_page()
+def check_answers(journey):
+    drafts = journey.drafts.get_answers(journey.survey_id, journey.participant_id)
+    # Check the whole questionnaire again before showing or submitting it.
+    missing = first_unanswered(drafts)
+    if missing is not None:
+        return redirect(url_for("survey.question", number=missing))
+    answers = {key: drafts[key] for key in QUESTION_KEYS}
+
     if request.method == "POST":
-        return redirect(url_for("survey.confirmation"))
+        # Only the saved drafts are submitted, never values posted with this form.
+        outcome = submit_questionnaire(
+            journey.service, journey.survey_id, journey.participant_id, answers
+        )
+        if outcome is SurveyOutcome.SUBMITTED:
+            try:
+                journey.drafts.clear(journey.survey_id, journey.participant_id)
+            except DraftStorageError as exc:
+                # The submission is saved; a leftover draft is never used again.
+                logger.error(
+                    "Could not clear draft answers after submission (%s)",
+                    error_types(exc),
+                )
+            return redirect(url_for("survey.confirmation"))
+        # COMPLETED, CLOSED or STORAGE_FAILURE. Drafts are kept for a retry.
+        return status_response(outcome)
 
     groups = [
         {
@@ -58,10 +213,12 @@ def check_answers():
                     "itemsList": [
                         {
                             "title": question_data["text"],
-                            "valueList": [{"text": "–"}],
+                            "valueList": [{"text": str(answers[question_data["key"]])}],
                             "actions": [
                                 {
-                                    "url": url_for("survey.question", number=number),
+                                    "url": url_for(
+                                        "survey.question", number=number, change=1
+                                    ),
                                     "text": "Change",
                                 }
                             ],
@@ -79,5 +236,12 @@ def check_answers():
 
 
 @bp.get("/confirmation")
-def confirmation():
-    return render_template("confirmation.html")
+@participant_page(check_status=False)
+def confirmation(journey):
+    outcome = journey.service.get_status(journey.survey_id, journey.participant_id)
+    if outcome is SurveyOutcome.COMPLETED:
+        return render_template("confirmation.html")
+    if outcome is SurveyOutcome.ELIGIBLE:
+        # Nothing has been submitted, so there is nothing to confirm.
+        return redirect(url_for("survey.check_answers"))
+    return status_response(outcome)

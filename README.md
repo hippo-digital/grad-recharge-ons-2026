@@ -12,9 +12,10 @@ The app contains:
 - Unit and rendering tests, plus optional real MongoDB integration tests.
 
 The web app serves the example page and the questionnaire pages. The
-questionnaire does not yet require sign-in or save answers. Authentication and
-questionnaire routes must still be connected to the state service; the helpers
-do not enforce lockout until those routes use them.
+questionnaire is connected to the survey state service, but sign-in and
+production draft storage are not integrated yet, so outside the automated tests
+the questionnaire pages show *Sign in required* or *Service temporarily
+unavailable*. See [Participant journey (provisional)](#participant-journey-provisional).
 
 ## Requirements
 
@@ -256,6 +257,10 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/mongo_survey_state.py` | MongoDB adapter and environment configuration factory. |
 | `survey/survey_integration.py` | Status responses and final-questionnaire submission helpers. |
 | `survey/survey_state_cli.py` | Registered `survey-state set` operator command. |
+| `survey/journey.py` | Wires the participant journey's services and checks its configuration. |
+| `survey/participant_identity.py` | Interface for the signed-in participant's ID; fails closed by default. |
+| `survey/drafts.py` | Interface for server-side draft answers. |
+| `survey/csrf.py` | Form tokens for the questionnaire forms. |
 | `survey/demo.py` | Local-development demonstration of survey state; disabled by default. |
 | `survey/templates/` | The page templates, including the home page and questionnaire flow. |
 | `survey/templates/demo/` | Templates used only by the demonstration. |
@@ -263,6 +268,8 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/templates/index.html` | The example page. |
 | `survey/templates/already_completed.html` | Completed-participant status page. |
 | `survey/templates/survey_closed.html` | Closed-survey status page. |
+| `survey/templates/service_unavailable.html` | Service-unavailable page (HTTP 503). |
+| `survey/templates/sign_in_required.html` | Shown when nobody is signed in (HTTP 401). |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
 | `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
 | `survey/auth/participants.py` | Generates participant IDs and passwords. |
@@ -333,6 +340,8 @@ the operator CLI:
 |---|---|
 | `MONGODB_URI` | Shared application connection URI, the same variable `survey/database.py` reads. |
 | `MONGODB_DATABASE` | Database name within that connection. Required; there is no default. |
+| `FLASK_SECRET_KEY` | Signs the session cookie. At least 32 random characters, for example from `python -c "import secrets; print(secrets.token_hex(32))"`. Required for the questionnaire; there is no default. |
+| `SURVEY_ID` | The survey the questionnaire submits to. Required for the questionnaire; there is no default. Use the ID given to `survey-state set`. |
 | `SURVEY_TEST_MONGODB_URI` | Separate test connection for `survey-state-tests-kristina`; used only by the real database tests. Never point it at the shared database. |
 | `SURVEY_TEST_MONGODB_DATABASE` | Must be exactly `survey_state_test_kristina`. |
 
@@ -366,12 +375,12 @@ store = create_mongo_store_from_env()
 service = SurveyStateService(store)
 ```
 
-The app factory does not currently create or register this service. During
-integration, create it for the application worker and make the same service
-available to authenticated routes. Reuse the connection; call `store.close()`
-when its owner finishes, not after each request using a shared client.
-Construction can raise `SurveyStorageError`, including when index creation
-fails; do not continue with an in-memory fallback that bypasses persistence.
+The app creates this service from the environment the first time a signed-in
+participant needs it, and reuses it for the life of the worker. If construction
+raises `SurveyStorageError`, for example because a variable is missing or index
+creation fails, the page shows *Service temporarily unavailable* and the next
+request tries again. There is no in-memory fallback. In testing mode the app
+never creates it; tests pass their own service to `create_app`.
 
 Agree one survey ID across the CLI and both developers' routes. Missing or
 invalid survey availability fails with a storage error; it does not default to
@@ -392,17 +401,20 @@ state if needed. Reopening does not remove submissions or unlock completed
 participants. Access to this command and its database credentials is an
 operator responsibility; there is no participant-facing open/close endpoint.
 
-### Farah: magic-link authentication handoff
+### Farah: authentication handoff
 
-- Supply a stable, trusted `participant_id` after successful magic-link
-  authentication, using the same identifier when a participant returns. Agree
-  its string representation with the questionnaire and persistence code.
+The sign-in method still needs team agreement. Whatever is chosen:
+
+- Supply a stable, trusted `participant_id` after successful sign-in, using
+  the same identifier when a participant returns. Agree its string
+  representation with the questionnaire and persistence code.
 - Obtain the identifier from verified authentication/session state, not a
   submitted form or query parameter. The state helper does not authenticate it.
-- After authentication, and before allowing access to protected survey pages,
-  call `check_participant_status(service, survey_id, participant_id)` inside
-  the Flask request context. Return a response when one is provided; only
-  `None` means the caller should continue to the questionnaire.
+- Provide it through a `ParticipantIdentity` (see *Participant journey*
+  below). The questionnaire routes already call
+  `check_participant_status(service, survey_id, participant_id)` on every
+  page. Any other protected page should do the same: return a response when
+  one is provided; only `None` means the caller should continue.
 
 ```python
 from survey.survey_integration import check_participant_status
@@ -448,9 +460,75 @@ the write definitely failed. Do not automatically resubmit, clear answers, or
 mark the participant incomplete. Reconcile stored completion after recovery
 before deciding what the participant should see next.
 
+### Participant journey (provisional)
+
+`survey/routes.py` connects Sadeed's questionnaire pages to the survey state
+service. Each questionnaire page:
+
+1. Shows *Service temporarily unavailable* (HTTP 503) if `FLASK_SECRET_KEY`
+   (32 characters or more), `SURVEY_ID`, the draft store or the survey state
+   service is unavailable.
+2. Shows *Sign in required* (HTTP 401) unless the identity provider returns a
+   participant ID.
+3. Refuses a form without this session's form token (HTTP 400).
+4. Calls `check_participant_status`, so completed participants see *Already
+   completed* and everyone else sees *Survey closed* when the survey is closed.
+
+Answers must be a whole number from 0 to 10, sent as `0` to `10`. Anything
+else shows the ONS error message with HTTP 400 and saves nothing. Participants
+answer the questions in order, can go back and change answers, and review them
+on *Check your answers*. *Submit answers* checks all four saved answers again
+and passes them to `submit_questionnaire`. Values posted with that form are
+ignored. *Your answers have been submitted* appears only once the participant's
+submission is stored.
+
+Three parts are interfaces, so the team can decide how they work:
+
+| Part | Interface | Default until agreed |
+|---|---|---|
+| Who is signed in | `ParticipantIdentity` in `survey/participant_identity.py`, passed as `create_app(identity=...)` | `AuthenticationNotConfigured`: nobody is signed in. |
+| Draft answers | `DraftStore` in `survey/drafts.py`, passed as `create_app(draft_store=...)` | None: the questionnaire is unavailable. |
+| Form tokens | `survey/csrf.py`, no extra dependency | Enabled. Flask-WTF could replace it. |
+
+Draft answers are well-being data, so they are never stored in Flask's session
+cookie, which the browser can decode. The cookie holds only the form token.
+It is `Secure`, `HttpOnly` and `SameSite=Lax`. Its lifetime is Flask's default
+(until the browser closes) until the team agrees one.
+
+Questionnaire responses, including redirects and error pages, are sent with
+`Cache-Control: no-store`. Storage errors are logged by exception type only,
+for example `SurveyStorageError <- OperationFailure`, because driver messages
+can quote participant IDs or connection details.
+
+#### Outstanding privacy requirements for draft answers
+
+The current code deletes a participant's drafts only after a successful
+submission. It keeps them after *Survey closed*, *Already completed* and storage
+failures, so the participant can retry, and it never expires them. Before
+release, the team must agree and implement:
+
+| Requirement | Question to agree |
+|---|---|
+| Expiry | How long an unfinished draft is kept, for example a fixed period after the last change, and how expiry is enforced (such as a MongoDB TTL index). |
+| Deletion after completion | Whether drafts are deleted when submission returns *Already completed*, and whether a failed clear after submission is retried. |
+| Deletion on closure | Whether all drafts are deleted when the survey closes, or kept in case it reopens. |
+| Deletion on request | How a participant's drafts are found and deleted if they withdraw or ask for their data to be erased. |
+| Retention and backups | Whether drafts appear in database backups or exports, and for how long. |
+| Access | Which accounts and people can read draft answers, and how access is logged. |
+| Session lifetime | How long a signed-in session lasts, and whether drafts outlive it. |
+
+Record the agreed retention in the project's data protection documentation.
+
+The in-memory doubles in `tests/journey_doubles.py` and `FakeStore` in
+`tests/conftest.py` are marked `test_only`. `create_app` raises an error if
+they are passed without `TESTING`. There is no test sign-in route.
+
+The question keys (`life_satisfaction`, `worthwhile`, `happiness`, `anxiety`)
+are provisional and need team agreement.
+
 ### Remaining integration verification
 
-Farah owns provisioning and magic-link authentication; Sadeed owns the
+Farah owns provisioning and authentication; Sadeed owns the
 questionnaire. Their routes and the shared service lifecycle still need to be
 connected. The real database tests pass (see *Verified result* above). Next,
 verify the authenticated journey, returning completed users,
@@ -466,11 +544,12 @@ Integration checklist:
    with none skipped. Run them again after changes to the adapter or guards.
 3. Agree the survey ID and create its state with `survey-state set <id> open`
    in each environment.
-4. Create one `SurveyStateService` per application worker and make it
-   available to Farah's and Sadeed's routes.
-5. Farah calls `check_participant_status` after magic-link sign-in.
-6. Sadeed calls `submit_questionnaire` on final Save and handles every outcome
-   in the table above.
-7. Verify the journeys in a browser against the test database: first
+4. Done provisionally: the app creates one `SurveyStateService` per worker.
+5. Farah provides a `ParticipantIdentity` for the agreed sign-in method.
+6. Done provisionally: the questionnaire calls `submit_questionnaire` and
+   handles every outcome. Agree the question keys and blank-answer behaviour.
+7. Agree and implement production draft storage, the session lifetime and
+   the draft privacy requirements above.
+8. Verify the journeys in a browser against the test database: first
    submission, returning completed participant, double Save, closure before
    Save, reopening, and database unavailable.
