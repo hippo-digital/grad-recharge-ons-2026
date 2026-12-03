@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+{% from "components/question/_macro.njk" import onsQuestion %}
+{% from "components/radios/_macro.njk" import onsRadios %}
+
+{% set page_title = ("Error: " if has_error else "") ~ question.text %}
+
+{% block main %}
+    <p>
+        <a href="{{ url_for('survey.question', number=number - 1) if number > 1 else url_for('survey.index') }}">
+            Previous
+        </a>
+    </p>
+    <p>Question {{ number }} of 4</p>
+
+    {% if has_error %}
+        {% call onsPanel({
+            "variant": "error",
+            "title": "There is a problem with your answer"
+        }) %}
+            <p><a href="#answer-0">Select a number from 0 to 10</a></p>
+        {% endcall %}
+    {% endif %}
+
+    <form method="post">
+        {% call onsQuestion({
+            "title": question.text,
+            "legendIsQuestionTitle": true,
+            "description": "Choose a number from 0 to 10, where 0 is “" ~ question.low ~ "” and 10 is “" ~ question.high ~ "”.",
+            "submitButton": {"text": "Save and continue"}
+        }) %}
+            {{
+                onsRadios({
+                    "id": "answer",
+                    "name": "answer",
+                    "dontWrap": true,
+                    "radios": radios,
+                    "error": {"text": "Select a number from 0 to 10"} if has_error
+                })
+            }}
+        {% endcall %}
+    </form>
+{% endblock %}

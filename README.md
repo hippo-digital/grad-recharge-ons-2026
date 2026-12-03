@@ -2,10 +2,11 @@
 
 This is a starter template for the ONS Well-being Survey project. It is a small Flask app. It uses the page layout of the [ONS Design System](https://service-manual.ons.gov.uk/design-system).
 
-The template contains:
+The app contains:
 
 - A Flask app factory.
-- The ONS Design System page layout, with a header, a footer and one example page.
+- The ONS Design System page layout, with a header and footer.
+- A questionnaire flow with four questions, an answer summary and a confirmation page.
 - One test.
 
 Change this README as you build your app. A new developer must be able to use it to install, run and test the app.
@@ -42,9 +43,10 @@ uv run pytest
 | Path | Contents |
 |---|---|
 | `survey/__init__.py` | The app factory, `create_app()`. |
-| `survey/routes.py` | The pages of the app. |
+| `survey/routes.py` | The pages and navigation routes of the app. |
+| `survey/questions.py` | The fixed questionnaire wording and scale anchors. |
 | `survey/templates/base.html` | The base layout. All pages extend it. |
-| `survey/templates/index.html` | The example page. |
+| `survey/templates/` | The page templates, including the home page and questionnaire flow. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
 | `scripts/update_design_system.py` | Downloads a different version of the Design System templates. |
 | `tests/` | The tests. `conftest.py` has the `app` and `client` fixtures. |
