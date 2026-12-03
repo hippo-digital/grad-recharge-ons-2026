@@ -238,6 +238,79 @@ def test_missing_privileges_are_refused(privileges):
         check_privileges(valid_status(authenticatedUserPrivileges=privileges))
 
 
+def test_all_refused_roles_and_privileges_are_reported_together():
+    status = valid_status(
+        authenticatedUserRoles=[
+            {"role": "readWriteAnyDatabase", "db": "admin"},
+            {"role": "readWrite", "db": AUTHORISED_TEST_DATABASE},
+            {"role": "readWrite", "db": "ons_wellbeing_survey"},
+        ],
+        authenticatedUserPrivileges=[
+            {"resource": {"db": AUTHORISED_TEST_DATABASE, "collection": ""}},
+            {"resource": {"db": "", "collection": ""}, "actions": ["dropDatabase"]},
+            {"resource": {"db": "", "collection": ""}, "actions": ["find"]},
+            {"resource": {"cluster": True}, "actions": ["listDatabases"]},
+        ],
+    )
+
+    with pytest.raises(UnsafeTestDatabase) as error:
+        check_privileges(status)
+
+    message = str(error.value)
+    assert (
+        "Refusing roles: readWrite on ons_wellbeing_survey, "
+        "readWriteAnyDatabase on admin." in message
+    )
+    assert f"readWrite on {AUTHORISED_TEST_DATABASE} is allowed" in message
+    assert "{'collection': '', 'db': ''}" in message
+    assert "{'cluster': True}" in message
+    assert message.count("{'collection': '', 'db': ''}") == 1
+    assert f"'db': '{AUTHORISED_TEST_DATABASE}'" not in message
+
+
+def test_missing_roles_and_privileges_are_reported_together():
+    status = valid_status(authenticatedUserRoles=[], authenticatedUserPrivileges=[])
+
+    with pytest.raises(UnsafeTestDatabase) as error:
+        check_privileges(status)
+
+    assert "no roles" in str(error.value)
+    assert "Could not read the test user's privileges" in str(error.value)
+
+
+def test_wrong_user_is_reported_before_roles():
+    status = valid_status(
+        authenticatedUsers=[{"user": "ons-app", "db": "admin"}],
+        authenticatedUserRoles=[{"role": "atlasAdmin", "db": "admin"}],
+    )
+
+    with pytest.raises(UnsafeTestDatabase, match="Connected as") as error:
+        check_privileges(status)
+
+    assert "atlasAdmin" not in str(error.value)
+
+
+def test_guard_error_reports_every_problem_without_credentials():
+    status = valid_status(
+        authenticatedUserRoles=[
+            {"role": "readWriteAnyDatabase", "db": "admin"},
+            {"role": "dbAdmin", "db": AUTHORISED_TEST_DATABASE},
+        ]
+    )
+    client = FakeClient(collections={"survey_states"}, status=status)
+
+    with pytest.raises(UnsafeTestDatabase) as error:
+        with guarded_test_database(TEST_URI, AUTHORISED_TEST_DATABASE, client.factory):
+            pytest.fail("the test body must not run")
+
+    message = str(error.value)
+    assert "readWriteAnyDatabase on admin" in message
+    assert f"dbAdmin on {AUTHORISED_TEST_DATABASE}" in message
+    assert "test-secret" not in message
+    assert TEST_URI not in message
+    assert operations(client) == ["connect", "command", "close"]
+
+
 def test_missing_auth_info_is_refused():
     with pytest.raises(UnsafeTestDatabase):
         check_privileges({"ok": 1.0})

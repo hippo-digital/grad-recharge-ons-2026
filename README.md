@@ -105,8 +105,25 @@ error at the first failure:
 4. Drops those two collections, runs the test, then checks and drops them
    again. A database is never dropped.
 
+**Atlas role check.** In the Atlas "Add New Database User" form, *Read and
+write to any database* may be preselected under Built-in Role. Remove it.
+Adding a Specific Privilege does not replace it, so the user would keep
+`readWriteAnyDatabase` and could change `ons_wellbeing_survey`. The safety
+check refuses that role. Changes to a user's roles can take up to 30 seconds
+on Free clusters.
+
+**Preflight (read-only).** Before running any test, check the configuration
+and the user's roles and privileges. This only runs `connectionStatus`; it
+writes nothing and never prints the URI or password. It prints `OK`, or one
+error listing every refused role and privilege:
+
+```sh
+uv run --env-file .env.test python -c "import os; from pymongo import MongoClient; from tests.mongo_safety import check_configuration, verify_authorised_user; uri, name = check_configuration(os.environ); c = MongoClient(uri, serverSelectionTimeoutMS=5000); verify_authorised_user(c); print('OK: roles and privileges limited to', name); c.close()"
+```
+
 **Run.** pytest and `uv run` do not load `.env` themselves. `--env-file` loads
-only `.env.test`. Run the tests one at a time, not in parallel:
+only `.env.test`. Run the tests only after the preflight prints `OK`, one at a
+time, not in parallel:
 
 ```sh
 git check-ignore -v .env.test

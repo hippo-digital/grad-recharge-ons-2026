@@ -58,30 +58,47 @@ def check_privileges(status: Mapping) -> None:
             f"Connected as {users or 'no user'}, not {AUTHORISED_TEST_USER}"
         )
 
+    # Collect every problem so one run reports everything to fix. The messages
+    # contain only role names, database names and resources, never credentials.
+    problems = []
+
     roles = auth_info.get("authenticatedUserRoles") or []
     if not roles:
-        raise UnsafeTestDatabase("The test user has no roles")
-    for role in roles:
-        if (
-            role.get("db") != AUTHORISED_TEST_DATABASE
+        problems.append("The test user has no roles")
+    refused_roles = sorted(
+        {
+            f"{role.get('role')} on {role.get('db')}"
+            for role in roles
+            if role.get("db") != AUTHORISED_TEST_DATABASE
             or role.get("role") not in ALLOWED_ROLES
-        ):
-            raise UnsafeTestDatabase(
-                f"Refusing role {role.get('role')} on {role.get('db')}; only "
-                f"readWrite on {AUTHORISED_TEST_DATABASE} is allowed"
-            )
+        }
+    )
+    if refused_roles:
+        problems.append(
+            f"Refusing roles: {', '.join(refused_roles)}. Only readWrite on "
+            f"{AUTHORISED_TEST_DATABASE} is allowed"
+        )
 
     privileges = auth_info.get("authenticatedUserPrivileges")
     if not privileges:
-        raise UnsafeTestDatabase("Could not read the test user's privileges")
-    for privilege in privileges:
-        resource = privilege.get("resource") or {}
-        # Cluster, anyResource and "" (any database) resources have no or an
-        # empty "db", so they are refused here too.
-        if resource.get("db") != AUTHORISED_TEST_DATABASE:
-            raise UnsafeTestDatabase(
-                f"Refusing a privilege outside {AUTHORISED_TEST_DATABASE}: {resource}"
-            )
+        problems.append("Could not read the test user's privileges")
+    # Cluster, anyResource and "" (any database) resources have no or an empty
+    # "db", so they are refused here too.
+    refused_resources = sorted(
+        {
+            str(dict(sorted((privilege.get("resource") or {}).items())))
+            for privilege in privileges or []
+            if (privilege.get("resource") or {}).get("db") != AUTHORISED_TEST_DATABASE
+        }
+    )
+    if refused_resources:
+        problems.append(
+            f"Refusing privileges outside {AUTHORISED_TEST_DATABASE}: "
+            f"{'; '.join(refused_resources)}"
+        )
+
+    if problems:
+        raise UnsafeTestDatabase(". ".join(problems))
 
 
 def verify_authorised_user(client: MongoClient) -> None:
