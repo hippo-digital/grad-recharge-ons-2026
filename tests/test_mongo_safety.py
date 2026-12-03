@@ -12,8 +12,13 @@ from tests.mongo_safety import (
     guarded_test_database,
 )
 
-TEST_URI = "mongodb+srv://test-user:test-secret@test.example.invalid/"
-APP_URI = "mongodb+srv://app-user:app-secret@app.example.invalid/"
+# Fictional placeholders on the reserved .invalid domain; never real credentials.
+TEST_PASSWORD = "<fictional-test-password>"
+APP_PASSWORD = "<fictional-app-password>"
+TEST_URI = "mongodb+srv://test-user:<fictional-test-password>@test.example.invalid/"
+APP_URI = "mongodb+srv://app-user:<fictional-app-password>@app.example.invalid/"
+# The redaction tests below look for these passwords; keep them in the URIs.
+assert f":{TEST_PASSWORD}@" in TEST_URI and f":{APP_PASSWORD}@" in APP_URI
 
 
 def valid_status(**overrides):
@@ -163,7 +168,7 @@ def test_application_uri_is_refused_without_revealing_it():
     }
     with pytest.raises(UnsafeTestDatabase) as error:
         check_configuration(environ)
-    assert "app-secret" not in str(error.value)
+    assert APP_PASSWORD not in str(error.value)
     assert APP_URI not in str(error.value)
 
 
@@ -306,7 +311,7 @@ def test_guard_error_reports_every_problem_without_credentials():
     message = str(error.value)
     assert "readWriteAnyDatabase on admin" in message
     assert f"dbAdmin on {AUTHORISED_TEST_DATABASE}" in message
-    assert "test-secret" not in message
+    assert TEST_PASSWORD not in message
     assert TEST_URI not in message
     assert operations(client) == ["connect", "command", "close"]
 
@@ -488,4 +493,4 @@ def test_integration_fixture_errors_on_unsafe_configuration(
 
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines([f"*{message}*"])
-    assert "test-secret" not in result.stdout.str()
+    assert TEST_PASSWORD not in result.stdout.str()

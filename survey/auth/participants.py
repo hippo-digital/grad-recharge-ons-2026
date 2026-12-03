@@ -14,7 +14,7 @@ from survey.auth.passwords import hash_password
 
 # Uppercase letters and digits without characters that are easy to confuse
 # when read or typed: 0/O, 1/I/L.
-ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # pragma: allowlist secret
 
 ID_LENGTH = 12
 ID_GROUP = 4
