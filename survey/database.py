@@ -1,4 +1,3 @@
-
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient
@@ -15,6 +14,7 @@ if not uri:
 
 # Connect to MongoDB Atlas
 client = MongoClient(uri)
+
 
 def connect_to_mongodb():
     try:
