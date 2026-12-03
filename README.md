@@ -133,6 +133,20 @@ uv run --env-file .env.test pytest tests/test_mongo_integration.py -v -rs -p no:
 
 After a run, `survey_state_test_kristina` should contain no collections.
 
+**Verified result.** On 3 December 2026, at commit `62ca823` (before
+`origin/main` was merged), with the preflight printing `OK`:
+
+| Check | Result |
+|---|---|
+| `tests/test_mongo_integration.py` against `survey_state_test_kristina` | 3 passed, 0 skipped |
+| Full suite with `.env.test` loaded | 192 passed, 0 failed, 0 skipped |
+| Collections left in `survey_state_test_kristina` afterwards | none (`[]`) |
+
+This confirms the adapter's transactions, insert-only submission and
+concurrency behaviour against a real Atlas cluster. It does not test the
+authenticated web journey, which is not connected yet. Run the real tests again
+after changes to `survey/mongo_survey_state.py` or `tests/mongo_safety.py`.
+
 ## Survey state demonstration (local development only)
 
 A demonstration of survey state and submission lockout, for use before
@@ -434,8 +448,8 @@ before deciding what the participant should see next.
 
 Farah owns provisioning and magic-link authentication; Sadeed owns the
 questionnaire. Their routes and the shared service lifecycle still need to be
-connected. With a dedicated test database available, run the real database
-tests and then verify the authenticated journey, returning completed users,
+connected. The real database tests pass (see *Verified result* above). Next,
+verify the authenticated journey, returning completed users,
 duplicate Save, closure before Save, and failure recovery. Isaac owns the CI
 pipeline; this branch's local test result does not establish the result of an
 integrated CI run.
@@ -444,8 +458,8 @@ Integration checklist:
 
 1. Farah confirms the replica-set connection, database name, account
    permissions and `participant_id` format, and provides a dedicated test URI.
-2. Run the real MongoDB integration tests as described above. All three tests
-   must pass, not skip.
+2. Done on 3 December 2026: the three real MongoDB integration tests passed,
+   with none skipped. Run them again after changes to the adapter or guards.
 3. Agree the survey ID and create its state with `survey-state set <id> open`
    in each environment.
 4. Create one `SurveyStateService` per application worker and make it
