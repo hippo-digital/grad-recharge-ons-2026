@@ -466,3 +466,27 @@ def test_unauthenticated_post_never_confirms_sign_out(app, participant, journey)
     assert "Clear-Site-Data" not in response.headers
     assert participant.get_cookie("session") is None
     assert participant.get("/signed-out").headers["Location"] == "/"
+
+
+# Browser findings: one Sign out control, and spacing on the confirmation page
+
+
+def test_footer_has_no_duplicate_sign_out(participant):
+    page = participant.get("/questions/1").get_data(as_text=True)
+    footer = re.search(r"<footer.*?</footer>", page, re.S).group(0)
+
+    assert "/sign-out" not in footer
+    assert "ons-footer__button-container" not in footer
+    assert "Open Government Licence" in footer  # the rest of the footer stays
+    # The header button (larger screens) and the link above the content
+    # (small screens) are the only two, and CSS shows one at a time.
+    assert page.count('href="/sign-out"') == 2
+    assert 'class="ons-u-d-no@m' in page
+
+
+def test_sign_out_button_and_return_link_are_spaced(participant):
+    page = participant.get("/sign-out").get_data(as_text=True)
+
+    assert re.search(
+        r'<form method="post" action="/sign-out" class="ons-u-mb-l">', page
+    )

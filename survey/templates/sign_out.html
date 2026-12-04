@@ -8,7 +8,7 @@
     <p>Signing out ends your session on this device.</p>
     <p>Answers you have saved but not submitted are kept. You can submit them after you sign in again.</p>
 
-    <form method="post" action="{{ url_for('survey.sign_out') }}">
+    <form method="post" action="{{ url_for('survey.sign_out') }}" class="ons-u-mb-l">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {{ onsButton({"text": "Sign out", "iconType": "exit", "iconPosition": "after"}) }}
     </form>
