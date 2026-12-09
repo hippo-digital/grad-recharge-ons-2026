@@ -16,14 +16,16 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_loader = ChoiceLoader(
         [app.jinja_loader, FileSystemLoader(DESIGN_SYSTEM_TEMPLATES)]
     )
-    # The Design System macros read optional parameters that can be missing,
-    # for example "params.button.url". ChainableUndefined lets them do this.
+
+    # The Design System macros read optional parameters that can be missing.
     app.jinja_env.undefined = ChainableUndefined
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
 
     from survey import routes
+    from survey.auth import routes as auth_routes
 
     app.register_blueprint(routes.bp)
+    app.register_blueprint(auth_routes.bp)
 
     return app
