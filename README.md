@@ -7,6 +7,7 @@ The app contains:
 - A Flask app factory.
 - The ONS Design System page layout, with a header and footer.
 - A questionnaire flow with four questions, an answer summary and a confirmation page.
+- Draft accessibility statement, privacy notice and cookies pages, linked from the footer of every page. See [docs/statutory-content.md](docs/statutory-content.md).
 - Survey state decisions, status templates and authentication/questionnaire integration helpers.
 - A MongoDB adapter for final submissions and an operator CLI for opening and closing a survey.
 - Unit and rendering tests, plus optional real MongoDB integration tests.
@@ -56,12 +57,15 @@ them does not verify MongoDB transactions or concurrent submissions.
 | `tests/test_survey_state_cli.py` | `survey-state set` open/close, invalid input, missing configuration and storage errors, using a store double. |
 | `tests/test_status_pages.py` | Already completed and Survey closed pages: status codes, `no-store`, and structural accessibility (language, title, skip link, single `main` and `h1`, assistive panel text, no submission controls). |
 | `tests/test_survey_integration.py` | Helper responses and end-to-end lockout journeys with the in-memory store. |
+| `tests/test_statutory_pages.py` | Accessibility statement, privacy notice and cookies pages: available without sign-in or storage, ONS layout and heading structure, footer links on every page type, one Sign out control, and no change to the session or draft answers. |
 | `tests/test_demo.py` | Demonstration routes: disabled by default and outside development, local only, form token, and every demonstration journey. |
 | `tests/test_mongo_safety.py` | Safety guards for the real database tests: exact database name, authorised user and roles, cleanup limits, and the order of checks, using a fake client. |
 | `tests/test_mongo_integration.py` | Real MongoDB tests; skipped unless configured. Guarded by `tests/mongo_safety.py`. |
 
 The page accessibility tests are structural only. Before release, also check
 the pages manually with a screen reader, keyboard-only navigation and zoom.
+[docs/statutory-content.md](docs/statutory-content.md) records the browser
+and automated accessibility checks done so far, and what is still missing.
 
 ### Real MongoDB integration tests
 
@@ -272,7 +276,9 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/templates/service_unavailable.html` | Service-unavailable page (HTTP 503). |
 | `survey/templates/sign_in_required.html` | Shown when nobody is signed in (HTTP 401). |
 | `survey/templates/sign_out.html`, `signed_out.html`, `sign_out_failed.html` | Sign-out confirmation, signed-out and failed sign-out pages. |
+| `survey/templates/content/` | Draft accessibility statement, privacy notice and cookies pages, linked from the footer. |
 | `docs/data-privacy.md` | Participant data, logging, sessions and open privacy decisions. |
+| `docs/statutory-content.md` | The statutory pages: decisions that need approval, cookies found, accessibility checks. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
 | `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
 | `survey/auth/participants.py` | Generates participant IDs and passwords. |

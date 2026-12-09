@@ -24,6 +24,15 @@ Well-being answers may be sensitive.
 The app does not collect names, email addresses, phone numbers, postal
 addresses or dates of birth.
 
+Every page loads the Design System CSS, JavaScript and fonts from
+`cdn.ons.gov.uk`, so the participant's browser sends its IP address and
+browser details to the CDN, which is served through Cloudflare and Amazon
+CloudFront. The CDN also sets a `__cf_bm` cookie. See
+[statutory-content.md](statutory-content.md#cookies-and-external-resources-found).
+
+The draft privacy notice, cookie information and accessibility statement for
+participants are described in [statutory-content.md](statutory-content.md).
+
 ## Unnecessary or risky identifiers
 
 | Item | Finding | Proposal (needs agreement) |
@@ -41,7 +50,7 @@ that identify or authenticate a participant.
 
 | Log | What is recorded | Protection |
 |---|---|---|
-| HTTP request log (Flask development server `werkzeug`, and `gunicorn.access` if used) | Method, path, HTTP version, status | `survey/log_privacy.py` replaces the whole query string with `?[query removed]`. No parameter is trusted. It also removes a query that starts with an encoded `%3F`, works on malformed request lines, and covers the referrer field in gunicorn's default format. |
+| HTTP request log (Flask development server `werkzeug`, and `gunicorn.access` if used) | Client IP address, date and time, method, path, HTTP version, status | `survey/log_privacy.py` replaces the whole query string with `?[query removed]`. No parameter is trusted. It also removes a query that starts with an encoded `%3F`, works on malformed request lines, and covers the referrer field in gunicorn's default format. |
 | Application errors (`survey.routes`, `survey.survey_state`, `survey.journey`) | A fixed message and the exception types, for example `SurveyStorageError <- OperationFailure` | Exception messages and tracebacks are not logged, because database driver messages can quote stored values such as participant IDs. |
 | Sign-out failures | `Could not revoke the session on sign-out (<exception type>)` | The exception message is never logged. |
 | Form posts | Not logged | Flask and the development server do not log request bodies. |
@@ -148,6 +157,10 @@ are ignored by git, and the file must be deleted once the details are sent.
 | Erasure and withdrawal requests | No tooling | How a participant's records are found and deleted |
 | `survey_completed` field | Written, never read | Remove or document |
 | `survey/database.py` error output | Prints the driver's message | Apply the proposed change above |
+| Request log IP addresses | Logged by the development server and by gunicorn's default format | Whether to keep them, and for how long |
+| CDN cookie `__cf_bm` | Set by Cloudflare on the first page view; no consent asked | Whether it is strictly necessary, or consent is needed, or the Design System files are served by the app |
 
 Record the agreed decisions in the project's data protection documentation,
-alongside the privacy notice and the lawful basis for processing.
+alongside the privacy notice and the lawful basis for processing. The draft
+privacy notice marks each of these as "Not yet agreed"; update it when they
+are decided ([statutory-content.md](statutory-content.md)).

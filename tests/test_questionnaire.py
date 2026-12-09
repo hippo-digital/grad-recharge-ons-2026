@@ -642,6 +642,10 @@ def test_no_sign_in_or_test_routes_are_registered(journey_app):
         "/confirmation",
         "/sign-out",
         "/signed-out",
+        # Public statutory content pages (tests/test_statutory_pages.py).
+        "/accessibility-statement",
+        "/privacy-notice",
+        "/cookies",
     }
     assert not any("sign-in" in rule or "login" in rule for rule in rules)
 

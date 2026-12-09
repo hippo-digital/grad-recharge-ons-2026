@@ -155,6 +155,25 @@ def index():
     return render_template("index.html")
 
 
+# Statutory content pages, linked from the footer of every page (base.html).
+# Anyone can read them: they need no sign-in and no survey storage. They only
+# render a template, so they never write to the session or the draft answers.
+# A signed-in participant still sees Sign out (note_signed_in_participant).
+@bp.get("/accessibility-statement")
+def accessibility_statement():
+    return render_template("content/accessibility_statement.html")
+
+
+@bp.get("/privacy-notice")
+def privacy_notice():
+    return render_template("content/privacy_notice.html")
+
+
+@bp.get("/cookies")
+def cookies():
+    return render_template("content/cookies.html")
+
+
 @bp.route("/questions/<int:number>", methods=["GET", "POST"])
 @participant_page()
 def question(journey, number):

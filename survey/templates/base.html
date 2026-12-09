@@ -13,6 +13,8 @@
     the footer on small screens; the "footer" block below leaves it out, so
     there is exactly one Sign out control at every width. Both go to the
     sign-out confirmation page; only its form signs out.
+    The footer's "legal" row links to the accessibility statement, privacy
+    notice and cookie information on every page (survey/templates/content/).
     See the Design System for the "pageConfig" options:
     https://service-manual.ons.gov.uk/design-system/foundations/page-template
 #}
@@ -32,7 +34,25 @@
         } if show_sign_out else none
     },
     "footer": {
-        "oglLink": true
+        "oglLink": true,
+        "legal": [
+            {
+                "itemsList": [
+                    {
+                        "text": "Accessibility statement",
+                        "url": url_for("survey.accessibility_statement")
+                    },
+                    {
+                        "text": "Privacy notice",
+                        "url": url_for("survey.privacy_notice")
+                    },
+                    {
+                        "text": "Cookies",
+                        "url": url_for("survey.cookies")
+                    }
+                ]
+            }
+        ]
     },
     "announcementBanner": survey_demo_banner
 } %}
