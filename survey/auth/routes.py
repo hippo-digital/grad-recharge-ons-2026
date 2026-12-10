@@ -1,93 +1,76 @@
-from flask import Blueprint, render_template, request, session, redirect, url_for
-from survey.database import connect_to_mongodb
-from survey.auth.services import (
-    create_magic_link_token,
-    store_magic_link_token,
-    send_magic_link_email,
-    verify_magic_link_token,
-)
+"""Sign in with a participant ID and access code."""
+
+from flask import Blueprint, redirect, render_template, request, session, url_for
+
+from survey.auth.participants import authenticate
 
 bp = Blueprint("auth", __name__)
 
 
-@bp.get("/sign-in")
-def sign_in():
-    return render_template("sign_in.html")
+def participants_collection():
+    # Imported here so the database is only contacted when someone signs in.
+    from survey.database import connect_to_mongodb
+
+    return connect_to_mongodb()["participants"]
 
 
-@bp.post("/sign-in")
-def request_sign_in():
-    email = request.form.get("email", "").strip().lower()
-
-    if not email:
-        return (
-            render_template(
-                "sign_in.html",
-                error="Please enter your email address.",
-            ),
-            400,
-        )
-
-    db = connect_to_mongodb()
-    participant = db["participants"].find_one({"email": email})
-
-    if participant:
-        token, token_hash, expires_at = create_magic_link_token()
-
-        store_magic_link_token(email, token_hash, expires_at)
-
-        magic_link = (
-            "https://solid-space-meme-jjqrg7p9wxqqh9p4-5000.app.github.dev"
-            + "/verify?token="
-            + token
-        )
-
-        send_magic_link_email(email, magic_link)
-
-    return render_template(
+def render_sign_in(participant_id="", access_code="", error=None, status=200):
+    response = render_template(
         "sign_in.html",
-        message="If your email is registered, you will receive a sign-in link.",
+        participant_id=participant_id,
+        access_code=access_code,
+        error=error,
+    )
+    return (
+        response,
+        status,
+        {
+            # The sign-in link holds the access code. Don't send it to other
+            # sites in the Referer header, and don't cache the page.
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+        },
     )
 
 
-@bp.get("/verify")
-def verify():
-    token = request.args.get("token", "")
+@bp.get("/sign-in")
+def sign_in():
+    # The sign-in link fills in the form. The participant still clicks the
+    # button, so email link scanners that open links don't sign anyone in.
+    return render_sign_in(
+        participant_id=request.args.get("participant_id", ""),
+        access_code=request.args.get("access_code", ""),
+    )
 
-    if not token:
-        return (
-            render_template(
-                "sign_in.html",
-                error="This sign-in link is invalid or has expired.",
-            ),
-            400,
+
+@bp.post("/sign-in")
+def submit_sign_in():
+    participant_id = request.form.get("participant_id", "").strip()
+    access_code = request.form.get("access_code", "").strip()
+
+    if not participant_id or not access_code:
+        return render_sign_in(
+            participant_id,
+            access_code,
+            error="Enter your participant ID and access code.",
+            status=400,
         )
 
-    token_record = verify_magic_link_token(token)
-
-    if not token_record:
-        return (
-            render_template(
-                "sign_in.html",
-                error="This sign-in link is invalid, expired or already used.",
-            ),
-            400,
-        )
-
-    db = connect_to_mongodb()
-
-    participant = db["participants"].find_one({"email": token_record["email"]})
-
+    participant = authenticate(participants_collection(), participant_id, access_code)
     if not participant:
-        return (
-            render_template(
-                "sign_in.html",
-                error="Participant account not found.",
-            ),
-            400,
+        return render_sign_in(
+            participant_id,
+            error="The participant ID or access code is not correct.",
+            status=400,
+        )
+
+    if participant.get("survey_completed"):
+        return render_sign_in(
+            error="You have already completed this survey. Thank you for taking part.",
+            status=403,
         )
 
     session.clear()
     session["participant_id"] = participant["participant_id"]
-
+    # Redirect so the access code is no longer in the address bar.
     return redirect(url_for("survey.index"))

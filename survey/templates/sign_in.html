@@ -1,14 +1,45 @@
-<form method="POST" action="/sign-in">
-    <label for="email">Email address</label>
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+{% from "components/input/_macro.njk" import onsInput %}
+{% from "components/button/_macro.njk" import onsButton %}
 
-    <input
-        type="email"
-        id="email"
-        name="email"
-        required
-    >
+{% set page_title = "Sign in" %}
 
-    <button type="submit">
-        Send sign-in link
-    </button>
-</form>
+{% block main %}
+    {% if error %}
+        {% call onsPanel({ "variant": "error", "title": "There is a problem with this page" }) %}
+            <p>{{ error }}</p>
+        {% endcall %}
+    {% endif %}
+
+    <h1>Start the survey</h1>
+    <p>Enter the participant ID and access code from your invitation email.</p>
+
+    <form method="post" action="{{ url_for('auth.submit_sign_in') }}" autocomplete="off">
+        {{ onsInput({
+            "id": "participant_id",
+            "name": "participant_id",
+            "label": {
+                "text": "Participant ID",
+                "description": "For example, K7QM-4XRP-9TBD"
+            },
+            "value": participant_id,
+            "autocomplete": "off",
+            "attributes": { "spellcheck": "false", "autocapitalize": "characters" }
+        }) }}
+
+        {{ onsInput({
+            "id": "access_code",
+            "name": "access_code",
+            "label": {
+                "text": "Access code",
+                "description": "16 letters and numbers, for example 8YES-SZEJ-V7M9-4YSE"
+            },
+            "value": access_code,
+            "autocomplete": "off",
+            "attributes": { "spellcheck": "false", "autocapitalize": "characters" }
+        }) }}
+
+        {{ onsButton({ "text": "Start survey", "type": "submit" }) }}
+    </form>
+{% endblock %}
