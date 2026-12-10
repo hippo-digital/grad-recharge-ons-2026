@@ -66,6 +66,21 @@ Conflicting files to resolve deliberately: `survey/__init__.py`,
 `tests/test_sign_in.py` (replaced by `tests/test_invitations.py`),
 `tests/conftest.py`, `README.md`.
 
+## Merge with `main` (`3a6be2c`, PR #6)
+
+`main` equals Isaac's `0771ed0`. Resolution:
+
+| File | Resolution | Why |
+|---|---|---|
+| `.github/workflows/python-app.yml`, `.github/dependabot.yml`, `.gitignore`, `scripts/update_design_system.py`, `tests/conftest.py` | Taken from `main` | CI (bandit, Dependabot), ignore rules, B310 fix, test set-up |
+| `survey/__init__.py`, `survey/mongo_drafts.py`, `README.md` | Ours | Server-side sessions, log redaction, statutory pages, local demonstration; draft store with upsert retry (both 30 days) |
+| `tests/test_pages.py` | Main's test name, our welcome heading | Both |
+| `survey/templates/sign_in_required.html` | Main's sign-in link, pointing at our route | Both |
+| `survey/auth/identity.py` | Removed | Replaced by revocable server-side sessions |
+| `survey/auth/routes.py`, `survey/templates/sign_in.html` | Removed | Replaced by `survey/invitation_routes.py` and `invitation/sign_in.html`: the same form, link, messages and CSRF, plus sessions |
+| `tests/test_sign_in.py` | Removed | Each case is covered in `tests/test_invitations.py`: page layout and headers, link fills the form, correct, wrong and unknown details, missing fields, no form token, previous session cleared, database failure, secret key, sign-in to submission, sign-in required, already completed |
+| `tests/test_mongo_drafts.py` | Removed | Tests Isaac's draft store, not used; ours is tested in `tests/test_mongo_sessions_drafts.py` |
+
 ## What was taken from Isaac, unchanged
 
 These files are byte-identical to `6e200cf`, except `participants.py`, `test_participants.py` and `database.py`, which are now byte-identical to `0771ed0`:

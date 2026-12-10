@@ -1,3 +1,9 @@
+import os
+
+# survey.database needs a connection string when it is imported. Tests use a
+# local one that is never contacted, so they never touch the real database.
+os.environ["MONGODB_URI"] = "mongodb://localhost:27017"
+
 from collections.abc import Mapping
 
 import pytest
@@ -10,7 +16,7 @@ pytest_plugins = ["pytester"]
 
 @pytest.fixture
 def app():
-    return create_app({"TESTING": True})
+    return create_app({"TESTING": True, "SECRET_KEY": "test-secret-key"})
 
 
 @pytest.fixture

@@ -16,6 +16,10 @@ instance/
 # Generated participant credentials and CSV exports, wherever they are
 # written. Never commit these.
 output/
+
+# Generated files
+node_modules/
+coverage.xml
 *.csv
 
 # Logs, database exports and temporary files.

@@ -33,7 +33,10 @@ def main() -> None:
         sys.exit(__doc__)
     version = sys.argv[1]
 
-    with urllib.request.urlopen(RELEASE_URL.format(version=version)) as response:
+    # RELEASE_URL is a fixed https:// URL, so file:// or other schemes can't be used.
+    with urllib.request.urlopen(  # nosec B310
+        RELEASE_URL.format(version=version)
+    ) as response:
         archive = zipfile.ZipFile(io.BytesIO(response.read()))
 
     shutil.rmtree(TARGET, ignore_errors=True)

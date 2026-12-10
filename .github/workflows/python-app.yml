@@ -1,4 +1,5 @@
-# Lints, checks formatting, runs tests with coverage and audits dependencies
+# Lints, checks formatting, scans for security issues, runs tests with coverage
+# and audits dependencies
 name: Python application
 
 on:
@@ -26,12 +27,16 @@ jobs:
     - name: Lint with flake8
       run: |
         # stop the build if there are Python syntax errors or undefined names
-        uv run --with flake8 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude .venv
+        uv run --with flake8 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=.venv,.venv-1
         # treat all other issues as warnings
-        uv run --with flake8 flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude .venv
+        uv run --with flake8 flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude=.venv,.venv-1
 
     - name: Check formatting with black
       run: uv run --with black black --check .
+
+    - name: Security scan with bandit
+      # Fails the build on medium or high severity issues.
+      run: uv run --with bandit bandit -r survey scripts --severity-level medium
 
     - name: Test with pytest and coverage
       run: |

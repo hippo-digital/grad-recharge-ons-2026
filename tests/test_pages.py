@@ -1,4 +1,4 @@
-def test_example_page_uses_the_ons_layout(client):
+def test_home_page_uses_the_ons_layout(client):
     response = client.get("/")
 
     assert response.status_code == 200
