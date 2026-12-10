@@ -1,5 +1,5 @@
+import os
 from pathlib import Path
-
 from flask import Flask
 from jinja2 import ChainableUndefined, ChoiceLoader, FileSystemLoader
 
@@ -8,6 +8,7 @@ DESIGN_SYSTEM_TEMPLATES = Path(__file__).parent / "design_system"
 
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
+    app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
     if config:
         app.config.update(config)
 
