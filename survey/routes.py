@@ -1,4 +1,3 @@
-
 from flask import Blueprint, render_template, session, redirect, url_for
 
 bp = Blueprint("survey", __name__)
