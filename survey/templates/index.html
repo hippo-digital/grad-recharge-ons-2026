@@ -6,6 +6,7 @@
 {% block main %}
     <h1>Example page</h1>
     <p>This is an example page. It uses the ONS Design System page layout.</p>
+    <p><a href="{{ url_for('survey.question', number=1) }}">Start the survey</a></p>
 
     {% call onsPanel({ "variant": "info" }) %}
         <p>

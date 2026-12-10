@@ -3,15 +3,32 @@ __pycache__/
 .venv/
 .pytest_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
+instance/
+
+# Local secret configuration. Only the placeholder-only example is committed.
 .env
 .env.*
 !.env.example
-instance/
 
-# Generated participant credentials. Never commit these.
+# Generated participant credentials and CSV exports, wherever they are
+# written. Never commit these.
 output/
 
 # Generated files
 node_modules/
 coverage.xml
+*.csv
+
+# Logs, database exports and temporary files.
+*.log
+logs/
+dump/
+*.bson
+*.archive
+*.dump
+*.tmp
+*.bak
+tmp/

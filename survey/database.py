@@ -21,7 +21,8 @@ def connect_to_mongodb():
         client.admin.command("ping")
         print("Connected successfully to MongoDB!")
 
-        db = client["ons_wellbeing_survey"]
+        # The same database as survey state and draft answers.
+        db = client[os.getenv("MONGODB_DATABASE", "ons_wellbeing_survey")]
         return db
 
     except Exception as e:
