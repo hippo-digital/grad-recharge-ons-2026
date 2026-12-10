@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "components/summary/_macro.njk" import onsSummary %}
+{% from "components/button/_macro.njk" import onsButton %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Check your answers" %}
+
+{% set rows = [] %}
+{% for question in questions %}
+    {% set rows = rows.append({
+        "id": "answer-" ~ question.number,
+        "itemsList": [{
+            "title": question.text,
+            "valueList": [{ "text": answers[question.number] | string }],
+            "actions": [{
+                "text": "Change",
+                "visuallyHiddenText": "Change your answer to question " ~ question.number,
+                "url": url_for("questionnaire.question", number=question.number, change=1)
+            }]
+        }]
+    }) %}
+{% endfor %}
+
+{% block main %}
+    <h1>Check your answers</h1>
+
+    {{
+        onsSummary({
+            "summaries": [{
+                "groups": [{ "rows": rows }]
+            }]
+        })
+    }}
+
+    {% call onsPanel({ "variant": "warn", "classes": "ons-u-mt-l" }) %}
+        You can't change your answers after you submit them.
+    {% endcall %}
+
+    <form method="post" class="ons-u-mt-l">
+        {{ onsButton({ "text": "Submit answers" }) }}
+    </form>
+{% endblock %}

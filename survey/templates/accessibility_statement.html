@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% set page_title = "Accessibility statement" %}
+
+{% block main %}
+    <h1>Accessibility statement for the ONS Well-being Survey</h1>
+    <p>This accessibility statement applies to the ONS Well-being Survey, an online survey for recruited participants.</p>
+    <p>
+        We want as many people as possible to be able to use this service. It is built with the
+        <a href="https://service-manual.ons.gov.uk/design-system">ONS Design System</a>,
+        which is designed to meet accessibility standards. For example, you should be able to:
+    </p>
+    <ul>
+        <li>change colours, contrast levels and fonts using your browser or device settings</li>
+        <li>zoom in up to 400% without the text spilling off the screen</li>
+        <li>use the service on a phone, tablet or computer</li>
+        <li>get from the start of the survey to the end using just a keyboard</li>
+        <li>use the service with a screen reader</li>
+    </ul>
+    <p>
+        <a href="https://mcmw.abilitynet.org.uk/">AbilityNet</a> has advice on making your device easier to use if you have a disability.
+    </p>
+
+    <h2>How accessible this service is</h2>
+    {% if config.ACCESSIBILITY_TESTED_ON %}
+        <p>This service was last tested on {{ config.ACCESSIBILITY_TESTED_ON }}.</p>
+    {% else %}
+        <p>This service has not had a full accessibility audit yet. We will publish the results here when it has.</p>
+    {% endif %}
+    <p>We know of no parts of this service that are not accessible. If you find one, please tell us.</p>
+
+    <h2>Feedback and contact information</h2>
+    <p>
+        If you need information in a different format, or have a problem using this service, contact
+        {{ config.SUPPORT_CONTACT or "the team that sent your invitation" }}.
+    </p>
+
+    <h2>Enforcement procedure</h2>
+    <p>
+        The Equality and Human Rights Commission (EHRC) is responsible for enforcing the Public Sector Bodies
+        (Websites and Mobile Applications) (No. 2) Accessibility Regulations 2018. If you're not happy with how
+        we respond to your complaint, contact the
+        <a href="https://www.equalityadvisoryservice.com/">Equality Advisory and Support Service (EASS)</a>.
+    </p>
+
+    <h2>Technical information about this service's accessibility</h2>
+    <p>
+        We are committed to making this service accessible, in line with the Public Sector Bodies
+        (Websites and Mobile Applications) (No. 2) Accessibility Regulations 2018.
+    </p>
+    <h3>Compliance status</h3>
+    <p>
+        We aim for this service to be fully compliant with the
+        <a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines version 2.2</a> AA standard.
+        Until it has been audited, we can't confirm that it is.
+    </p>
+
+    <h2>Preparation of this accessibility statement</h2>
+    <p>This statement was prepared on {{ config.ACCESSIBILITY_STATEMENT_DATE }}.</p>
+{% endblock %}

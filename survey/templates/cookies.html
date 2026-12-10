@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "components/table/_macro.njk" import onsTable %}
+
+{% set page_title = "Cookies" %}
+
+{% block main %}
+    <h1>Cookies</h1>
+    <p>Cookies are small files saved on your phone, tablet or computer when you visit a website.</p>
+    <p>
+        This service uses one essential cookie. It keeps you signed in while you answer the survey.
+        You can't turn it off, because the survey doesn't work without it, so we don't ask for your consent.
+    </p>
+    <p>We don't use cookies to measure how you use the service, or for advertising.</p>
+
+    <h2>Essential cookies</h2>
+    {{
+        onsTable({
+            "caption": "Cookies this service sets",
+            "variants": ["responsive"],
+            "ths": [
+                { "value": "Name" },
+                { "value": "Purpose" },
+                { "value": "Expires" }
+            ],
+            "trs": [
+                {
+                    "tds": [
+                        { "value": config.SESSION_COOKIE_NAME, "data": "Name" },
+                        { "value": "Remembers that you have signed in, so you don't need to enter your access code on every page. It doesn't contain your access code or your answers.", "data": "Purpose" },
+                        { "value": "When you close your browser or select Sign out", "data": "Expires" }
+                    ]
+                }
+            ]
+        })
+    }}
+{% endblock %}

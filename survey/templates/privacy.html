@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% set page_title = "Privacy notice" %}
+
+{% block main %}
+    <h1>Privacy notice</h1>
+    <p>This notice explains what the ONS Well-being Survey collects, why, and what your rights are.</p>
+
+    <h2>Who is responsible for your data</h2>
+    <p>{{ config.DATA_CONTROLLER }} is the data controller for this survey.</p>
+
+    <h2>What we collect</h2>
+    <p>We don't ask for your name, email address or any other contact details. We store:</p>
+    <ul>
+        <li>a random ID that we make for you</li>
+        <li>a scrambled version (a hash) of your access code, so we can check it when you sign in</li>
+        <li>your answers to the 4 questions, each a number from 0 to 10</li>
+        <li>whether you have started, finished or not yet started the survey</li>
+    </ul>
+    <p>We don't store your access code itself.</p>
+
+    <h2>Your answers are not anonymous</h2>
+    <p>
+        The team that sent your invitation keeps a separate list of which access code went to which person.
+        With that list, your answers could be linked to you. This is called pseudonymised data.
+    </p>
+
+    <h2>Why we collect it</h2>
+    <p>
+        We use your answers to test a short online version of the ONS personal well-being questions.
+    </p>
+    <p>Our lawful basis for using your data is: {{ config.LAWFUL_BASIS or to_confirm }}.</p>
+
+    <h2>How long we keep it</h2>
+    <p>{{ config.DATA_RETENTION or to_confirm }}</p>
+
+    <h2>Where your data is stored</h2>
+    <p>{{ config.DATA_LOCATION or to_confirm }}</p>
+
+    <h2>Your rights</h2>
+    <p>You have the right to:</p>
+    <ul>
+        <li>ask for a copy of your data</li>
+        <li>ask us to correct or delete your data</li>
+        <li>object to how we use your data</li>
+    </ul>
+    <p>To use these rights, contact {{ config.PRIVACY_CONTACT or config.SUPPORT_CONTACT or "the team that sent your invitation" }}. Do not send your access code by email.</p>
+
+    <h2>If you want to complain</h2>
+    <p>
+        You can complain to the Information Commissioner's Office (ICO) at
+        <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk/make-a-complaint</a>.
+    </p>
+
+    <h2>Cookies</h2>
+    <p>Read about the <a href="{{ url_for('content.cookies') }}">cookies this service uses</a>.</p>
+{% endblock %}

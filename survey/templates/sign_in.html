@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "components/access-code/_macro.njk" import onsAccessCode %}
+{% from "components/button/_macro.njk" import onsButton %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+{% from "components/list/_macro.njk" import onsList %}
+
+{% set page_title = ("Error: " if error else "") ~ "Sign in" %}
+
+{% block main %}
+    {% if error %}
+        {% call onsPanel({ "variant": "error", "title": "There is a problem with this page", "classes": "ons-u-mb-l" }) %}
+            {{
+                onsList({
+                    "element": "ol",
+                    "itemsList": [{ "text": error, "url": "#access-code-error" }]
+                })
+            }}
+        {% endcall %}
+    {% endif %}
+
+    <h1>Sign in to the ONS Well-being Survey</h1>
+
+    <form method="post" action="{{ url_for('survey.sign_in') }}" novalidate>
+        {{
+            onsAccessCode({
+                "id": "access-code",
+                "name": "access-code",
+                "maxLength": 12,
+                "label": {
+                    "text": "Enter your 12-character access code",
+                    "description": "You can find this in your invitation email."
+                },
+                "postTextboxLinkText": "Where to find your access code",
+                "postTextboxLinkUrl": "#no-access-code",
+                "securityMessage": "We do not ask for your name or email address. Your answers are stored with your access code, not your name.",
+                "error": { "id": "access-code-error", "text": error } if error else none
+            })
+        }}
+
+        {{
+            onsButton({
+                "text": "Start questionnaire",
+                "classes": "ons-u-mt-s ons-u-mb-2xl"
+            })
+        }}
+    </form>
+
+    {% if config.DEV_LOGIN %}
+        {% call onsPanel({ "variant": "warn", "classes": "ons-u-mb-l" }) %}
+            Development only:
+            <a href="{{ url_for('dev.dev_start') }}">start the survey as a new test participant</a>
+            without an access code.
+        {% endcall %}
+    {% endif %}
+
+    <h2 id="no-access-code">If you do not have an access code</h2>
+    <p>Your access code is in your invitation email. If you selected the link in that email, you do not need to enter the code.</p>
+    <p>If you cannot find your invitation, contact the team that sent it to you.</p>
+    <p><a href="{{ url_for('survey.sign_in_help') }}">Problems signing in?</a></p>
+{% endblock %}
+
+{% block scripts %}
+    {# Only the page that the invitation link opens signs the participant in from the "#" code. #}
+    {% if from_invitation %}
+        <script src="{{ url_for('static', filename='start.js') }}"></script>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% if just_submitted %}
+    {% set page_title = "Survey complete" %}
+{% else %}
+    {% set page_title = "You have already completed this survey" %}
+{% endif %}
+
+{% block main %}
+    {% if just_submitted %}
+        {% call onsPanel({ "variant": "success", "classes": "ons-u-mb-l" }) %}
+            <h1 class="ons-u-fs-l ons-u-mb-no">Thank you, your answers have been submitted</h1>
+        {% endcall %}
+        <p>You have completed the ONS Well-being Survey. You can't take the survey again or change your answers.</p>
+    {% else %}
+        <h1>You have already completed this survey</h1>
+        <p>Your answers to the ONS Well-being Survey were submitted. You can't take the survey again or change your answers.</p>
+        <p>You don't need to do anything else.</p>
+    {% endif %}
+    <p>You can now close this page.</p>
+{% endblock %}
