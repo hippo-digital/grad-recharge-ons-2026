@@ -1,22 +1,57 @@
 # ONS Well-being Survey
 
-This is a small Flask app for the ONS Well-being Survey project. It uses the page layout of the [ONS Design System](https://service-manual.ons.gov.uk/design-system).
+A Flask app that shows a short online version of the ONS personal well-being
+questions to recruited participants, using the
+[ONS Design System](https://service-manual.ons.gov.uk/design-system).
+Participants sign in, answer four questions once, and their answers are saved.
 
-The app contains:
+> **Branch `integration/magic-link`: provisional integration candidate.**
+> Participants sign in with **Isaac's participant ID and access code**
+> (`feature/access-code-sign-in`, `6e200cf`), usually by opening the
+> reusable sign-in link the recruitment company sends them. The app never
+> asks for an email address. Not deployed. See
+> [docs/invitation-integration.md](docs/invitation-integration.md).
 
-- A Flask app factory.
-- The ONS Design System page layout, with a header and footer.
-- A questionnaire flow with four questions, an answer summary and a confirmation page.
-- Draft accessibility statement, privacy notice and cookies pages, linked from the footer of every page. See [docs/statutory-content.md](docs/statutory-content.md).
-- Survey state decisions, status templates and authentication/questionnaire integration helpers.
-- A MongoDB adapter for final submissions and an operator CLI for opening and closing a survey.
-- Unit and rendering tests, plus optional real MongoDB integration tests.
+## Team contributions
 
-The web app serves the example page and the questionnaire pages. The
-questionnaire is connected to the survey state service, but sign-in and
-production draft storage are not integrated yet, so outside the automated tests
-the questionnaire pages show *Sign in required* or *Service temporarily
-unavailable*. See [Participant journey (provisional)](#participant-journey-provisional).
+| Contributor | Work in this candidate |
+|---|---|
+| Isaac | Participant provisioning and sign-in credentials: participant IDs, access codes, Argon2id hashing, `authenticate()`, sign-in links, the generator CLI and its tests (`fb19a12`, `beca47b`, `6e200cf`; taken unchanged). Two-week expiry is in progress. |
+| Sadeed | ONS questionnaire frontend: four questions, navigation, *Check your answers* and confirmation (`5f0846d`) |
+| Farah | Passwordless authentication groundwork (`db6fb3b`, `a43c56d`, `c50abfa`): the Continue-before-sign-in idea for scanners, generic errors, and the passwordless generator that Isaac's access codes build on. Coordinating authentication with Isaac. |
+| Kristina | Survey state, transactional submission and lockout, questionnaire integration, privacy and logging safeguards, sign-out and session revocation, statutory content and accessibility, and this integration (sign-in route on server-side sessions, persistent drafts, configuration, tests) |
+
+## How participants sign in on this candidate
+
+One method only: **participant ID and access code**. There is no email
+field and no other sign-in.
+
+1. Isaac's generator gives each participant a random ID (`K7QM-4XRP-9TBD`)
+   and a 16-character access code (`8YES-SZEJ-V7M9-4YSE`, about 79 bits).
+   Only an Argon2id hash of the code is stored. The recruitment company,
+   which keeps names and email addresses, sends each participant their
+   details and a sign-in link `<base>/sign-in?participant_id=…&access_code=…`.
+2. The link opens the sign-in form **filled in**. Nothing happens until the
+   participant selects **Start survey** (a POST with a form token), so link
+   previews and email scanners cannot sign anyone in. Participants can also
+   type the details; case, spaces and hyphens do not matter.
+3. The app checks the code with Isaac's `authenticate()` and starts a
+   **server-side session**. The cookie holds only a random reference. The
+   session ends after 30 minutes without activity, 2 hours after sign-in, or
+   on sign-out. A copied old cookie is refused.
+4. The code is **not used up**. The same link signs the participant in again
+   later or on another device, each time with a separate session. Unfinished
+   answers are on the server, so they appear on every device.
+5. The final submission is stored once. Any later attempt, from any device,
+   shows *Already completed*. This comes from the submission record, not
+   the `survey_completed` flag.
+
+**Two-week expiry is not enforced yet: Isaac is adding it.** When a
+participant record has `expires_at`, sign-in is refused after it and the
+session never lasts past it. The session limits and the 30-day draft expiry (longer than the two-week
+invitation, and the same as Isaac's)
+are provisional and not stakeholder-approved
+([docs/data-privacy.md](docs/data-privacy.md)).
 
 ## Requirements
 
@@ -29,15 +64,102 @@ unavailable*. See [Participant journey (provisional)](#participant-journey-provi
 uv sync
 ```
 
-## Run the app
+## Run the complete demonstration on your computer
 
-```sh
-uv run flask --app survey run --debug
+The local demonstration needs no database and no secrets. It uses in-memory
+storage and three fictional participants (`TEST-PART-AAAA`, `-BBBB`,
+`-CCCC`). When the server starts, Isaac's code gives each one an access code
+and sign-in link; only the hashes are stored. Everything is lost when the
+server stops. No email is sent.
+
+PowerShell:
+
+```powershell
+$env:SURVEY_LOCAL_DEMO = "1"
+uv run flask --app survey run --debug --host 127.0.0.1 --port 5000
 ```
 
-Open <http://127.0.0.1:5000> in a browser.
+Bash:
 
-The `--debug` option reloads the app when you change the code. Use it only on your computer.
+```sh
+SURVEY_LOCAL_DEMO=1 uv run flask --app survey run --debug --host 127.0.0.1 --port 5000
+```
+
+Then, in a browser on the same computer:
+
+1. Open <http://127.0.0.1:5000>. A red *Local demonstration* banner shows on
+   every page. The welcome page asks for nothing.
+2. Select **Open the invitation links** in the banner
+   (<http://127.0.0.1:5000/dev/invitations>). This page stands in for the
+   recruitment company. Open the link for `TEST-PART-AAAA`: the sign-in form
+   is filled in.
+3. Select **Start survey**. You are signed in. Select **Start the survey**
+   and answer two questions.
+4. **Another device:** open the same link in a private window (or another
+   browser) and select Start survey. The two answers are there. Answer the
+   rest there, then **Submit answers**.
+5. **One submission only:** back in the first window, go to *Check your
+   answers* and submit: *Already completed* appears. Sign in again in a
+   third window: *Already completed*.
+6. **Sign out** ends that session only; the link still works.
+7. **Wrong code:** change a character of the access code in the form and
+   select Start survey: *The participant ID or access code is not correct.*
+8. **Isolation:** sign in as `TEST-PART-BBBB`: participant A's answers are
+   not shown.
+9. **Closure:** on the invitations page select **Close the survey**.
+   Participant B sees *Survey closed*; participant A still sees *Already
+   completed*. **Open the survey** lets B submit.
+10. **Public pages:** the footer links (accessibility statement, privacy
+    notice, cookies) work signed in or out and do not change the session.
+
+The demonstration only starts when `SURVEY_LOCAL_DEMO=1`, the app is in debug
+mode and it is not running in GitHub Codespaces. The invitations page
+answers only requests made directly from this computer, not through a proxy
+or port forwarder. To stop it, stop the server and remove the variable
+(`Remove-Item Env:SURVEY_LOCAL_DEMO` in PowerShell).
+
+To use another port, also set `SURVEY_BASE_URL=http://127.0.0.1:<port>`.
+
+## Run the app with real storage (isolated test environment)
+
+Outside the demonstration and the tests, the app builds MongoDB-backed
+sessions and drafts from the environment the first time they are needed.
+Anything missing makes the affected page show *Service temporarily
+unavailable*; nothing falls back to memory.
+
+Sign-in checks the `participants` collection in `MONGODB_DATABASE` with
+Isaac's `authenticate()`. Create fictional participants there with his
+generator by passing that collection (see
+[Create participant accounts](#create-participant-accounts)).
+
+Use only an isolated MongoDB (a local replica set, never the shared survey
+database), never live credentials.
+Copy [.env.example](.env.example) to a file Git ignores, such as
+`.env.local-test`, fill it in, and check it is ignored:
+
+```sh
+git check-ignore -v .env.local-test
+uv run --env-file .env.local-test flask --app survey survey-state set fictional-survey open
+uv run --env-file .env.local-test flask --app survey run --host 127.0.0.1 --port 5000
+```
+
+| Variable | Purpose |
+|---|---|
+| `FLASK_SECRET_KEY` | Signs the session cookie. 32+ random characters. |
+| `SURVEY_ID` | The survey participants answer. |
+| `SURVEY_BASE_URL` | Public HTTPS address used in the local demonstration's sign-in links (Isaac's generator uses `BASE_URL` or `--base-url`), for example `https://survey.example.invalid`. `http://` only for localhost in debug mode. No path. |
+| `MONGODB_URI`, `MONGODB_DATABASE` | MongoDB with transactions (replica set). |
+| `SURVEY_LOCAL_DEMO`, `SURVEY_DEMO_ENABLED` | Local development only. Never set in a hosted environment. |
+
+This path has **not** been run during this integration: no MongoDB server
+was available. It is covered by mocked adapter tests and the
+pending real-database tests below.
+
+## GitHub Codespaces
+
+A proposed, untested set-up with MongoDB inside the codespace and private HTTPS forwarded ports is in
+[docs/codespaces.md](docs/codespaces.md). It is documentation only: there is
+no `.devcontainer/` folder, and nothing has been deployed.
 
 ## Run the tests
 
@@ -45,13 +167,37 @@ The `--debug` option reloads the app when you change the code. Use it only on yo
 uv run pytest
 ```
 
+The CI workflow (`.github/workflows/python-app.yml`) runs:
+
+```sh
+uv run --with flake8 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude .venv
+uv run --with black black --check .
+uv run --with pytest --with pytest-cov pytest --cov=survey --cov-report=term-missing
+uv run --with pip-audit pip-audit
+```
+
 Without the `SURVEY_TEST_MONGODB_*` variables, the three real MongoDB tests are
-skipped.
-The remaining tests use mocks, an in-memory fake, or Flask rendering; passing
-them does not verify MongoDB transactions or concurrent submissions.
+skipped, and without `MAGIC_LINK_TEST_MONGODB_*` the two pending session and
+draft storage tests are skipped. The remaining tests use mocks, in-memory
+stores or Flask rendering; passing them does not verify MongoDB
+transactions, TTL deletion, or sign-in against a real `participants` collection.
+
+On Windows, two tests in `tests/test_participants.py` fail: they check POSIX
+owner-only permissions on the participant CSV, which Windows does not apply
+(see [docs/data-privacy.md](docs/data-privacy.md#credential-csv-protection)).
+They pass on Linux.
 
 | Test file | Covers (no live database) |
 |---|---|
+| `tests/test_invitations.py` | The whole participant journey with Isaac's access codes: reuse across browsers, Argon2id hash only, link format, typed input normalised, missing and wrong details, link fills the form without signing in, form token, `survey_completed` not used for lockout, optional `expires_at` refused and capping the session, drafts across devices and concurrent answering, one submission from two devices (also simultaneous), no email field, sessions (idle, absolute, revocation, replay, fixation), navigation, lockout, closure, storage failures, public pages, logging, caching, no referrer and page structure. |
+| `tests/test_participants.py` | Isaac's tests, unchanged: IDs, access codes, hashing, `authenticate()`, the generator CLI. |
+| `tests/test_server_sessions.py` | The server-side session identity against the `ParticipantIdentity` contract. |
+| `tests/test_mongo_sessions_drafts.py` | MongoDB session and draft adapters against mocks: indexes, expiry queries, per-answer atomic saves, upsert race retry, key and value checks, errors. |
+| `tests/test_configuration.py` | `SURVEY_BASE_URL` validation, production composition that connects to nothing until needed, sign-in on the configured database's `participants` collection, fail-closed sign-in without MongoDB, in-memory services refused outside debug or testing. |
+| `tests/test_local_demo.py` | The local demonstration: off by default, refused outside debug, in Codespaces, from other addresses and through proxies; the full journey with one link used twice. |
+| `tests/test_mongo_auth_safety.py` | Guards for the pending session and draft database tests, using fakes. |
+| `tests/test_mongo_auth_integration.py` | **Pending.** Real MongoDB tests of session expiry and concurrent drafts. Skipped until an authorised database exists ([tests/mongo_auth_safety.py](tests/mongo_auth_safety.py)). |
+| `tests/test_log_privacy.py` | Request-log redaction, and the real sign-in route logging no access codes, hashes, IDs or session references. |
 | `tests/test_survey_state.py` | Status precedence, storage failures, atomic submission through the service. |
 | `tests/test_mongo_survey_state.py` | MongoDB adapter against a mocked database: unique index, insert-only submission, no overwrite, duplicate and closed rejection, transaction failure. |
 | `tests/test_survey_state_cli.py` | `survey-state set` open/close, invalid input, missing configuration and storage errors, using a store double. |
@@ -156,9 +302,10 @@ after changes to `survey/mongo_survey_state.py` or `tests/mongo_safety.py`.
 
 ## Survey state demonstration (local development only)
 
-A demonstration of survey state and submission lockout, for use before
-MongoDB, authentication and the questionnaire are integrated. It is **not** the
-participant journey. It has no sign-in and uses a simplified stand-in
+A demonstration of survey state and submission lockout, from before
+MongoDB, authentication and the questionnaire were integrated. It is **not** the
+participant journey; for that, see
+[Run the complete demonstration on your computer](#run-the-complete-demonstration-on-your-computer). It has no sign-in and uses a simplified stand-in
 questionnaire. Its three fictional participants and their answers are held in
 memory and are lost when the server stops or reloads. It never connects to
 MongoDB.
@@ -190,7 +337,9 @@ PowerShell, run `Remove-Item Env:SURVEY_DEMO_ENABLED`.
   `1` **and** the app is in debug or testing mode. Otherwise they return 404,
   and the app logs a warning if the variable is set without debug mode. Never
   set this variable in a deployed environment.
-- Requests from addresses other than `127.0.0.1` or `::1` get a 404.
+- Requests from addresses other than `127.0.0.1` or `::1` get a 404, and so
+  do requests that came through a proxy or port forwarder (`X-Forwarded-*` or
+  `Forwarded` headers) or any request when `CODESPACES=true`.
 - Every state-changing action is a POST that needs a random form token, created
   when the server starts. Requests without it get a 400.
 - The in-memory store exists only inside the demonstration. The real
@@ -225,30 +374,27 @@ submitted.
 
 ## Create participant accounts
 
-The survey operations team creates participant accounts in batches. The recruitment team then emails each participant their sign-in details.
-
-You need a `.env` file with `MONGODB_URI`. Then run:
+Isaac's generator (`6e200cf`, unchanged):
 
 ```sh
-uv run python -m survey.generate_participants --batch wave-1 --base-url https://<survey-url>
+uv run python -m survey.generate_participants --batch wave-1 --base-url https://<survey-address>
 ```
 
 | Option | Meaning |
 |---|---|
 | `--batch` | Required. A label for this batch, for example `wave-1`. Letters, digits, `-` and `_`. |
-| `--base-url` | Required. The public URL of the survey app. You can set `SURVEY_BASE_URL` instead. |
+| `--base-url` | The start of the sign-in links. The default is `BASE_URL`. |
 | `--count` | The number of accounts. The default is 1000. |
 | `--output` | The CSV file to write. The default is `output/participants-<batch>-<time>.csv`. |
 
-The tool:
-
-- Gives each participant a random ID, for example `K7QM-4XRP-9TBD`, and a random 16-character password. The IDs and passwords do not use characters that are easy to confuse (`0`/`O`, `1`/`I`/`L`).
-- Saves each account in the `participants` collection with the password hashed with Argon2id. The database never holds a plaintext password.
-- Writes a CSV with the columns `participant_id`, `password`, `sign_in_link` and `batch`. The sign-in link fills in the participant ID. It does not contain the password.
-
-Each run adds a new batch. It does not change existing accounts. 1000 accounts take about 40 seconds.
-
-**The CSV contains passwords.** Only its owner can read it, and `output/` is in `.gitignore`. Share it only through an approved secure channel, and delete it after use. If you lose it, you cannot get the passwords back from the database. Create a new batch instead.
+It saves `participant_id`, `access_code_hash` (Argon2id), `batch`,
+`created_at` and `survey_completed`, and writes a CSV with `participant_id`,
+`access_code`, `sign_in_link` and `batch`. **The CSV holds working
+credentials**: share it only through an approved channel and delete it after
+use. It uses `survey/database.py`, whose database name is fixed
+(`ons_wellbeing_survey`): do not run it against the shared database while
+testing. Call `main(argv, collection=...)` with an isolated collection
+instead.
 
 ## Project structure
 
@@ -265,12 +411,12 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/participant_identity.py` | Interface for the signed-in participant's ID; fails closed by default. |
 | `survey/drafts.py` | Interface for server-side draft answers. |
 | `survey/csrf.py` | Form tokens for the questionnaire forms. |
-| `survey/log_privacy.py` | Removes query strings, which can carry participant IDs, from request logs. |
+| `survey/log_privacy.py` | Removes query strings, which carry access codes from sign-in links, from request logs. |
 | `survey/demo.py` | Local-development demonstration of survey state; disabled by default. |
 | `survey/templates/` | The page templates, including the home page and questionnaire flow. |
 | `survey/templates/demo/` | Templates used only by the demonstration. |
 | `survey/templates/base.html` | The base layout. All pages extend it. |
-| `survey/templates/index.html` | The example page. |
+| `survey/templates/index.html` | The participant welcome page. |
 | `survey/templates/already_completed.html` | Completed-participant status page. |
 | `survey/templates/survey_closed.html` | Closed-survey status page. |
 | `survey/templates/service_unavailable.html` | Service-unavailable page (HTTP 503). |
@@ -280,9 +426,18 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `docs/data-privacy.md` | Participant data, logging, sessions and open privacy decisions. |
 | `docs/statutory-content.md` | The statutory pages: decisions that need approval, cookies found, accessibility checks. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
-| `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
-| `survey/auth/participants.py` | Generates participant IDs and passwords. |
-| `survey/auth/passwords.py` | Hashes and checks passwords with Argon2id. |
+| `survey/generate_participants.py` | Isaac's generator: accounts with access codes and a CSV of sign-in details. |
+| `survey/auth/passwords.py` | Argon2id password hashing from the earlier generator. Not used on this candidate; kept for a credentials-based candidate. |
+| `survey/auth/participants.py`, `passwords.py` | Isaac's participant IDs, access codes, Argon2id hashing and `authenticate()` (unchanged from `6e200cf`). |
+| `survey/auth/routes.py` | Checkpoint file, not registered; Isaac's version of `/sign-in` is replaced by the integrated route. |
+| `survey/invitations.py` | `CredentialVerifier`, `InvitationGrant`, Isaac's `authenticate()` over a collection, and the in-memory participants collection for tests and the demonstration. |
+| `survey/invitation_routes.py`, `survey/templates/invitation/sign_in.html` | `/sign-in`: Isaac's form with a form token, starting a server-side session. |
+| `survey/server_sessions.py`, `survey/mongo_sessions.py` | Revocable server-side sessions, independent of the sign-in method. |
+| `survey/mongo_drafts.py` | Server-side draft answers. |
+| `survey/composition.py`, `survey/settings.py` | Production services from the environment; configuration checks. |
+| `survey/local_demo.py` | Local demonstration with fictional participants and sign-in links; disabled by default. |
+| `docs/invitation-integration.md` | What was taken from Isaac and why, the interface, expiry coordination, findings and outstanding controls. |
+| `docs/codespaces.md` | Proposed Codespaces set-up (untested). |
 | `scripts/update_design_system.py` | Downloads a different version of the Design System templates. |
 | `tests/` | The tests. `conftest.py` has the `app` and `client` fixtures. |
 | `.github/workflows/` | CI workflow location; Isaac owns CI integration. |
@@ -410,9 +565,51 @@ state if needed. Reopening does not remove submissions or unlock completed
 participants. Access to this command and its database credentials is an
 operator responsibility; there is no participant-facing open/close endpoint.
 
+## Differences from the statutory checkpoint (`31f41d4`)
+
+- Sign-in with Isaac's participant ID and access code (`/sign-in`, filled in
+  by the sign-in link) on server-side sessions with a form token, and a
+  participant welcome page. No email is collected.
+- Isaac's participant, access-code and generator code from `6e200cf`,
+  unchanged; `survey/auth/tokens.py` and `services.py` removed as on his branch.
+- Production implementations of `ParticipantIdentity` (server-side sessions,
+  capped at a record's `expires_at`) and `DraftStore` (MongoDB), created from
+  the environment on first use.
+- A local demonstration with fictional participants and sign-in links;
+  `/demo` also refuses proxied requests.
+- The draft privacy notice and cookies page describe access-code sign-in,
+  with the decisions still marked *Not yet agreed*.
+- Unchanged: the questionnaire routes and templates, answer validation, survey
+  state, MongoDB submission transaction, lockout, closure, form tokens, log
+  redaction, cookie settings, sign-out contract and statutory pages.
+
+## Limitations and decisions still needed
+
+- **Two-week expiry:** not enforced in `6e200cf`; Isaac is adding it. This
+  candidate honours a record's `expires_at` if present. Field name and start
+  point to agree with Isaac.
+- **Isaac's `routes.py`:** not used; agree with Isaac that the integrated
+  route replaces it, so `/sign-in` is defined once.
+- **Reusable codes are long-lived bearer credentials:** anyone with a
+  participant's link or code can open their unfinished answers. There is no
+  revocation yet.
+- **Retention and lifetimes:** session and draft periods are provisional
+  ([docs/data-privacy.md](docs/data-privacy.md)).
+- **Not tested for real:** MongoDB sessions and drafts (pending tests),
+  sign-in against a real `participants` collection, the Codespaces set-up, and a browser
+  accessibility check of the new pages (only structural tests and an HTTP
+  check).
+- **Outstanding security controls:** proxy configuration, CSP and HSTS
+  ([docs/invitation-integration.md](docs/invitation-integration.md#security-review)).
+- **CI:** no GitHub Actions run has been made for this branch.
+
 ### Farah: authentication handoff
 
-The sign-in method still needs team agreement. Whatever is chosen:
+Sign-in is Isaac's access code (`6e200cf`). His `authenticate()` is called
+through `CredentialVerifier.verify(participant_id, access_code)`
+(survey/invitations.py), and `survey/invitation_routes.py` starts the
+session with `ServerSessionIdentity.start_session(participant_id,
+not_after=expires_at)`. In any case:
 
 - Supply a stable, trusted `participant_id` after successful sign-in, using
   the same identifier when a participant returns. Agree its string
@@ -495,14 +692,16 @@ Three parts are interfaces, so the team can decide how they work:
 
 | Part | Interface | Default until agreed |
 |---|---|---|
-| Who is signed in, and signing out | `ParticipantIdentity` in `survey/participant_identity.py` (`current_participant_id()` and `end_session()`), passed as `create_app(identity=...)` | `AuthenticationNotConfigured`: nobody is signed in. |
-| Draft answers | `DraftStore` in `survey/drafts.py`, passed as `create_app(draft_store=...)` | None: the questionnaire is unavailable. |
+| Who is signed in, and signing out | `ParticipantIdentity` in `survey/participant_identity.py` (`current_participant_id()` and `end_session()`), passed as `create_app(identity=...)` | Access-code candidate: `ServerSessionIdentity` (`survey/server_sessions.py`) with MongoDB sessions. In testing mode: `AuthenticationNotConfigured`, nobody is signed in. |
+| Draft answers | `DraftStore` in `survey/drafts.py`, passed as `create_app(draft_store=...)` | Access-code candidate: `MongoDraftStore` (`survey/mongo_drafts.py`). In testing mode: none, so the questionnaire is unavailable. |
 | Form tokens | `survey/csrf.py`, no extra dependency | Enabled. Flask-WTF could replace it. |
 
 Draft answers are well-being data, so they are never stored in Flask's session
 cookie, which the browser can decode. The cookie holds only the form token.
-It is `Secure`, `HttpOnly` and `SameSite=Lax`. Its lifetime is Flask's default
-(until the browser closes) until the team agrees one.
+On the access-code candidate it also holds a random session reference, which
+the server looks up on every request. It is `Secure`, `HttpOnly` and
+`SameSite=Lax`, and lasts until the browser closes; the server ends the
+session itself after the provisional idle and absolute limits.
 
 Questionnaire responses, including redirects and error pages, are sent with
 `Cache-Control: no-store`. Storage errors are logged by exception type only,
@@ -567,11 +766,14 @@ Integration checklist:
 3. Agree the survey ID and create its state with `survey-state set <id> open`
    in each environment.
 4. Done provisionally: the app creates one `SurveyStateService` per worker.
-5. Farah provides a `ParticipantIdentity` for the agreed sign-in method.
+5. Provisionally done on `integration/magic-link`: `ServerSessionIdentity`
+   behind Isaac's reusable access codes. Two-week expiry is still to come
+   from Isaac.
 6. Done provisionally: the questionnaire calls `submit_questionnaire` and
    handles every outcome. Agree the question keys and blank-answer behaviour.
-7. Agree and implement production draft storage, the session lifetime and
-   the draft privacy requirements above.
+7. Provisionally implemented on `integration/magic-link` (`MongoDraftStore`,
+   30-minute idle and 2-hour sessions, 30-day draft expiry). Agree the
+   lifetimes and the draft privacy requirements above.
 8. Verify the journeys in a browser against the test database: first
    submission, returning completed participant, double Save, closure before
    Save, reopening, and database unavailable.

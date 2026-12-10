@@ -6,7 +6,9 @@
 
 {#
     Draft. It lists the cookies found in a browser check of this app on
-    9 December 2026 (docs/statutory-content.md). Check again in a browser
+    9 December 2026 (docs/statutory-content.md), updated on 10 December 2026
+    for the access-code candidate from code review and an HTTP check, not a
+    new browser check. Check again in a browser
     whenever the pages, the sign-in or the CDN change: this page must list
     every cookie that is actually set, including third-party cookies.
     Do not describe the cookies as "essential only" or "strictly necessary"
@@ -47,7 +49,7 @@
                     "tds": [
                         {"value": "session", "data": "Name"},
                         {"value": "This service", "data": "Set by"},
-                        {"value": "Keeps a security code that checks survey forms were sent from this service. After you sign out, it briefly remembers that you signed out. It does not contain your answers or your participant ID.", "data": "Purpose"},
+                        {"value": "Keeps a security code that checks survey forms were sent from this service and, once you sign in, a random code that our server uses to recognise your signed-in session. After you sign out, it briefly remembers that you signed out. It does not contain your answers, your access code or your participant ID.", "data": "Purpose"},
                         {"value": "When you close your browser", "data": "Expires"}
                     ]
                 }
@@ -55,10 +57,14 @@
         })
     }}
     <p>
-        This cookie is set when you open a survey question or sign out. It is
-        not set when you only read pages such as this one.
+        This cookie is set when you open the sign-in page or your sign-in
+        link, a survey question or sign out. It is not set when you only read pages
+        such as this one. Your signed-in session ends on our server after 30
+        minutes without activity, 2 hours after you signed in, or when you
+        sign out, even if the cookie is still in your browser. Your access code
+        keeps working after you sign out.
     </p>
-    {{ notAgreed("how signing in will use cookies. The sign-in method is not built yet, and this page must be checked again when it is added.") }}
+    {{ notAgreed("how long a signed-in session lasts. This page must be checked again in a browser when they are decided.") }}
 
     <h2>Cookies set by other organisations</h2>
     <p>

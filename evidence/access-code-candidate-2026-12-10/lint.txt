@@ -1,0 +1,15 @@
+All done! \u2728 \U0001f370 \u2728
+59 files would be left unchanged.
+
+## flake8 blocking (E9,F63,F7,F82), excluding .venv
+0
+## flake8 warnings (exit-zero), excluding .venv
+.\survey\auth\participants.py:26:27: E203 whitespace before ':'
+.\survey\auth\participants.py:50:27: E203 whitespace before ':'
+.\test_mongodb.py:8:1: E402 module level import not at top of file
+.\test_mongodb.py:9:1: E402 module level import not at top of file
+4
+## bandit -r survey --severity-level medium
+	No issues identified.
+		Medium: 0
+		High: 0

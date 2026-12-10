@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "components/button/_macro.njk" import onsButton %}
+
+{% set page_title = "Local demonstration invitations" %}
+
+{% block main %}
+    <h1>Local demonstration invitations</h1>
+    <p>In the real study the recruitment company sends each participant their participant ID, access code and sign-in link. Here the fictional participants' links are listed instead; each fills in the sign-in form. A link can be used again, in another browser or a private window.</p>
+
+    <table class="ons-table">
+        <thead class="ons-table__head">
+            <tr class="ons-table__row">
+                <th scope="col" class="ons-table__header">Fictional participant ID</th>
+                <th scope="col" class="ons-table__header">Sign-in link</th>
+            </tr>
+        </thead>
+        <tbody class="ons-table__body">
+            {% for participant_id, link in links.items() %}
+                <tr class="ons-table__row">
+                    <td class="ons-table__cell">{{ participant_id }}</td>
+                    <td class="ons-table__cell"><a href="{{ link }}">Sign-in link for {{ participant_id }}</a></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2>Survey state</h2>
+    <p>The survey is {{ "open" if survey_open else "closed" }}.</p>
+    <form method="post" action="{{ url_for('local_demo.set_survey_state') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="state" value="{{ 'closed' if survey_open else 'open' }}">
+        {{ onsButton({"text": "Close the survey" if survey_open else "Open the survey", "variants": "secondary"}) }}
+    </form>
+{% endblock %}

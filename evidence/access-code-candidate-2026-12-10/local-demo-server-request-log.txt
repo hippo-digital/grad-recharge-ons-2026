@@ -1,0 +1,39 @@
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5058
+Press CTRL+C to quit
+127.0.0.1 - - [10/Dec/2026 12:07:43] "GET /cookies HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:43] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:43] "GET /sign-in HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:43] "GET /dev/invitations HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:43] "GET /dev/invitations HTTP/1.1" 404 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /sign-in?[query removed] HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/1 HTTP/1.1" 401 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /sign-in?[query removed] HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /sign-in HTTP/1.1" 303 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/1 HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /questions/1 HTTP/1.1" 302 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/2 HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /questions/2 HTTP/1.1" 302 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /sign-in?[query removed] HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /sign-in HTTP/1.1" 303 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/4 HTTP/1.1" 302 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/2 HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/3 HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /questions/3 HTTP/1.1" 302 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /questions/4 HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /questions/4 HTTP/1.1" 302 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /check-answers HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /check-answers HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /check-answers HTTP/1.1" 302 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "POST /check-answers HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:44] "GET /sign-in?[query removed] HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "POST /sign-in HTTP/1.1" 303 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /questions/1 HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /sign-out HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "POST /sign-out HTTP/1.1" 303 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /questions/1 HTTP/1.1" 401 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /sign-in?[query removed] HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "POST /sign-in HTTP/1.1" 400 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /accessibility-statement HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /privacy-notice HTTP/1.1" 200 -
+127.0.0.1 - - [10/Dec/2026 12:07:45] "GET /cookies HTTP/1.1" 200 -

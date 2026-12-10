@@ -37,12 +37,28 @@ record the approval in the table below.
 | Recipients and international transfers | Privacy notice | Who can access the database and logs; where data is stored and accessed | Security and platform lead (Alice) |
 | Retention | Privacy notice | Periods for answers, accounts, draft answers and server logs. The prototype currently deletes nothing automatically (see [data-privacy.md](data-privacy.md)) | Data protection lead and Alice |
 | Rights and contact for privacy requests | Privacy notice | Which rights apply and how to exercise them | Data protection lead |
-| Sign-in method | Privacy notice, Cookies | Whether sign-in collects an email address; which cookies it adds | Farah and Isaac |
+| Sign-in method | Privacy notice, Cookies | How access codes and sign-in links are sent, when their two weeks start, and how a leaked code is revoked | Farah and Isaac, with the data protection lead |
 | CDN cookie `__cf_bm` | Cookies | Whether it is strictly necessary for this service. If not, either ask for consent before it is set, or serve the Design System files from the app instead of the CDN | Alice |
 | Accessibility contact and response time | Accessibility statement | Contact details, alternative formats and reply times | Service owner |
 | Scope of the accessibility regulations | Accessibility statement | Whether the regulations apply to this service | Service owner |
 | Compliance status | Accessibility statement | Needs a full WCAG 2.2 AA audit, including testing with assistive technology | Service owner |
 | Review of the statement | Accessibility statement | Reviewer and review date (at least once a year) | Service owner |
+
+## Invitation-link candidate changes, 10 December 2026
+
+On `integration/magic-link` the privacy notice and cookies page were first
+updated for sign-in by email link, then, after the stakeholder
+clarification the same day, for reusable sign-in details (Isaac's participant ID and access code): the recruitment
+company keeps names and email addresses; the survey asks for neither; the
+stored hash of the access code; one server-side session per
+sign-in; a warning not to share the link. No new cookie name is set: the
+same `session` cookie also holds the session reference, and is set by the
+sign-in page. Every decision is still marked *Not yet agreed*.
+
+These updates come from code review and automated tests, **not** from a new
+browser check. Before relying on them, repeat the browser cookie check and
+the axe-core and keyboard checks below on the welcome page and *Sign in to
+the survey* (with and without an error).
 
 ## Cookies and external resources found
 

@@ -6,7 +6,9 @@ configuration is missing, so the routes show the service-unavailable page
 instead of continuing without it.
 
 Objects with a true "test_only" attribute (the in-memory doubles in tests/)
-are refused unless the app is in testing mode.
+are refused unless the app is in testing mode. Objects with a true
+"local_demo_only" attribute (the in-memory stores used by survey/local_demo.py)
+are refused unless the app is in debug or testing mode.
 """
 
 import atexit
@@ -55,6 +57,10 @@ def _is_test_only(component) -> bool:
     return bool(getattr(component, "test_only", False))
 
 
+def _is_local_demo_only(component) -> bool:
+    return bool(getattr(component, "local_demo_only", False))
+
+
 def init_journey(
     app: Flask,
     *,
@@ -62,13 +68,15 @@ def init_journey(
     draft_store: DraftStore | None,
     identity: ParticipantIdentity | None,
 ) -> None:
+    components = [
+        survey_service,
+        survey_service.store if survey_service is not None else None,
+        draft_store,
+        identity,
+    ]
+    if not (app.testing or app.debug):
+        refuse_local_demo_components(components)
     if not app.testing:
-        components = [
-            survey_service,
-            survey_service.store if survey_service is not None else None,
-            draft_store,
-            identity,
-        ]
         if any(_is_test_only(component) for component in components):
             raise RuntimeError(
                 "Test-only survey services can only be used when TESTING is set"
@@ -83,6 +91,14 @@ def init_journey(
         draft_store,
         identity if identity is not None else AuthenticationNotConfigured(),
     )
+
+
+def refuse_local_demo_components(components) -> None:
+    if any(_is_local_demo_only(component) for component in components):
+        raise RuntimeError(
+            "In-memory demonstration services can only be used in debug or "
+            "testing mode"
+        )
 
 
 def _survey_service(app: Flask, services: _JourneyServices) -> SurveyStateService:
@@ -165,3 +181,16 @@ def session_identity() -> tuple[ParticipantIdentity, str | None]:
         raise JourneyUnavailable("SECRET_KEY is missing or too short")
     identity = app.extensions[EXTENSION].identity
     return identity, _signed_in_participant(identity)
+
+
+def current_identity() -> ParticipantIdentity:
+    """Return the identity provider, for sign-in routes that start a session.
+
+    Raises JourneyUnavailable without a usable SECRET_KEY, because a session
+    cannot be held without one.
+    """
+    app = current_app._get_current_object()
+    secret_key = app.config.get("SECRET_KEY")
+    if not isinstance(secret_key, str) or len(secret_key) < MIN_SECRET_KEY_LENGTH:
+        raise JourneyUnavailable("SECRET_KEY is missing or too short")
+    return app.extensions[EXTENSION].identity

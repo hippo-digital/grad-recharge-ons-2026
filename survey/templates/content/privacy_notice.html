@@ -19,8 +19,8 @@
     <h2>Summary</h2>
     <ul>
         <li>The survey asks 4 questions about your well-being. You answer each one with a number from 0 to 10.</li>
-        <li>We store your answers with a participant ID. The survey does not ask for your name or contact details.</li>
-        <li>The recruitment team can link your participant ID to you, so your answers are still personal information.</li>
+        <li>We store your answers with a participant ID. The survey does not ask for or store your name, email address or other contact details.</li>
+        <li>The recruitment company keeps your name and contact details, sends you your sign-in details and can link your participant ID to you, so your answers are still personal information.</li>
         <li>Who is responsible for your information, why we can use it and how long we keep it have not been agreed yet.</li>
         <li>You can complain to the Information Commissioner’s Office (ICO).</li>
     </ul>
@@ -44,11 +44,27 @@
 
     <h3>Your account</h3>
     <p>
-        Your participant ID, a scrambled (hashed) copy of your password that
-        cannot be turned back into the password, the group of participants you
-        were invited with, and when your account was created.
+        Your participant ID, the group of participants you were invited with,
+        and when your account was created.
     </p>
-    {{ notAgreed("how you will sign in. If signing in uses your email address or other details, this notice must be updated to cover them.") }}
+    <p>
+        You sign in with the participant ID and access code the recruitment
+        company sent you, or the sign-in link that fills them in. You can use
+        them more than once, on different devices. We keep your participant
+        ID and a scrambled copy of your access code (not the code itself).
+        The survey never asks for your email address.
+    </p>
+    <p>
+        Each time you sign in we keep a record that links a random code in
+        your browser's cookie to your participant ID until you sign out or
+        the session ends.
+    </p>
+    <p>
+        Anyone who has your access code or sign-in link can open your
+        unfinished answers, so do not share them. If you think someone else
+        has them, contact the organisation that sent them.
+    </p>
+    {{ notAgreed("how the recruitment company sends sign-in details, and when they stop working. Stakeholders have said two weeks; the prototype does not yet end them automatically.") }}
 
     <h3>Technical information</h3>
     <p>
@@ -88,7 +104,7 @@
     {{ notAgreed("who else can see your information, such as the people who run the database, and whether any of it is stored or accessed outside the UK.") }}
 
     <h2>How long we keep your information</h2>
-    {{ notAgreed("how long we keep your answers, your account, unfinished answers and server records. At present the prototype does not delete any of them automatically.") }}
+    {{ notAgreed("how long we keep your answers, your account, unfinished answers and server records. At present the prototype deletes signed-in session records after 2 hours at most, and unfinished answers 30 days after you last changed them. It does not delete anything else automatically. These periods are proposals.") }}
 
     <h2>Automated decisions</h2>
     <p>
@@ -119,5 +135,5 @@
     </p>
 
     <h2>Changes to this notice</h2>
-    <p>This draft notice was written on 9 December 2026. It has not been reviewed or approved.</p>
+    <p>This draft notice was written on 9 December 2026 and updated on 10 December 2026 to describe sign-in with a participant ID and access code. It has not been reviewed or approved.</p>
 {% endblock %}

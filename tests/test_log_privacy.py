@@ -4,8 +4,8 @@ Three kinds of test:
 
 - The request-log filter, including a real local development server.
 - The provisional participant journey (identity doubles, no real sign-in).
-- The real sign-in route. It does not exist yet, so that test is skipped and
-  the acceptance criterion stays blocked until it runs and passes.
+- The real sign-in route: the reusable invitation link, with in-memory
+  services (tests/invitation_harness.py).
 
 All credentials are fictional and generated at run time.
 """
@@ -229,24 +229,33 @@ def test_journey_logs_no_identifiers_tokens_or_answers(app, journey, caplog):
         assert value not in log
 
 
-# The real sign-in route (blocked until it exists)
+# The real sign-in route
 #
-# When the sign-in route is added, its owner must also add a fixture named
-# "sign_in_harness" (for example in tests/conftest.py) that returns an object
-# with these attributes, using a fictional participant and in-memory storage:
+# The sign-in owner provides a fixture named "sign_in_harness" (in
+# tests/conftest.py) that returns an object with these attributes, using
+# fictional participants and in-memory storage:
 #
-#   app             the app with the real sign-in route and identity provider
-#   valid_form      form fields that sign the fictional participant in
-#   invalid_form    the same participant with a wrong password
-#   secrets         every value that must never be logged: the participant
-#                   ID, both passwords, and any token the sign-in issues
-#   sign_in_url     the page the sign-in link opens, with the participant ID
-#                   in the query string as the CSV link has it
+#   app                       the app with the real sign-in route and identity
+#   sign_in_url               the page the participant opens to sign in, with
+#                             any credential in the query string
+#   attempt_invalid_sign_in   (client) -> response; must not sign in
+#   attempt_valid_sign_in     (client) -> response; must sign in
+#   secrets                   (*clients) -> every value that must never be
+#                             logged: participant IDs, tokens and their
+#                             hashes, session references
+#
+# Before sign-in was integrated the harness described a password form
+# (valid_form and invalid_form posted to /sign-in). The steps are now methods,
+# so the same checks apply to any sign-in method: today the invitation link,
+# whose form posts to /invitation.
+
+
+SIGN_IN_POST_ROUTES = ("/sign-in", "/invitation")
 
 
 def _has_sign_in_route(app):
     return any(
-        rule.rule == "/sign-in" and "POST" in rule.methods
+        rule.rule in SIGN_IN_POST_ROUTES and "POST" in rule.methods
         for rule in app.url_map.iter_rules()
     )
 
@@ -255,33 +264,35 @@ def _has_sign_in_route(app):
 def real_sign_in(request):
     app = create_app({"TESTING": True, "SECRET_KEY": secrets.token_hex(32)})
     if not _has_sign_in_route(app):
-        pytest.skip("BLOCKED: no POST /sign-in route yet (authentication: Farah)")
+        pytest.skip("BLOCKED: no sign-in POST route yet (authentication: Farah)")
     try:
         return request.getfixturevalue("sign_in_harness")
     except pytest.FixtureLookupError:
         pytest.fail(
-            "POST /sign-in exists, but no 'sign_in_harness' fixture is defined, so "
-            "sign-in logging is untested. See tests/test_log_privacy.py."
+            "A sign-in POST route exists, but no 'sign_in_harness' fixture is "
+            "defined, so sign-in logging is untested. See "
+            "tests/test_log_privacy.py."
         )
 
 
 def test_sign_in_logs_no_credentials(real_sign_in, caplog):
     harness = real_sign_in
-    assert harness.secrets, "the harness must list the values to look for"
     client = harness.app.test_client()
 
     with caplog.at_level(logging.DEBUG):
         assert client.get(harness.sign_in_url).status_code < 500
 
-        failed = client.post("/sign-in", data=harness.invalid_form)
+        failed = harness.attempt_invalid_sign_in(client)
         assert failed.status_code not in (404, 405)
-        assert client.get("/questions/1").status_code == 401, "wrong password signed in"
+        assert client.get("/questions/1").status_code == 401, "invalid sign-in worked"
 
-        succeeded = client.post("/sign-in", data=harness.valid_form)
+        succeeded = harness.attempt_valid_sign_in(client)
         assert succeeded.status_code not in (404, 405)
         assert client.get("/questions/1").status_code != 401, "valid sign-in failed"
 
-    for value in harness.secrets:
+    values = harness.secrets(client)
+    assert values, "the harness must list the values to look for"
+    for value in values:
         assert value not in caplog.text
 
 
@@ -300,5 +311,5 @@ def test_sign_in_request_log_has_no_credentials(real_sign_in, caplog):
             thread.join(timeout=5)
 
     assert any(r.name == "werkzeug" for r in caplog.records)
-    for value in harness.secrets:
+    for value in harness.secrets():
         assert value not in caplog.text
