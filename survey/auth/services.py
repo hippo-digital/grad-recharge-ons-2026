@@ -1,4 +1,5 @@
 """Services for passwordless participant authentication."""
+
 import os
 import smtplib
 from email.message import EmailMessage
@@ -14,9 +15,7 @@ def create_magic_link_token():
     token = generate_token()
     token_hash = hash_token(token)
 
-    expires_at = datetime.now(timezone.utc) + timedelta(
-        minutes=TOKEN_EXPIRY_MINUTES
-    )
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_EXPIRY_MINUTES)
 
     return token, token_hash, expires_at
 
@@ -24,15 +23,18 @@ def create_magic_link_token():
 def store_magic_link_token(email, token_hash, expires_at):
     """Store a hashed magic-link token in MongoDB."""
     from survey.database import connect_to_mongodb
+
     db = connect_to_mongodb()
 
-    db["magic_link_tokens"].insert_one({
-        "email": email.strip().lower(),
-        "token_hash": token_hash,
-        "created_at": datetime.now(timezone.utc),
-        "expires_at": expires_at,
-        "used_at": None,
-    })
+    db["magic_link_tokens"].insert_one(
+        {
+            "email": email.strip().lower(),
+            "token_hash": token_hash,
+            "created_at": datetime.now(timezone.utc),
+            "expires_at": expires_at,
+            "used_at": None,
+        }
+    )
 
 
 def verify_magic_link_token(token):
@@ -51,11 +53,10 @@ def verify_magic_link_token(token):
             "expires_at": {"$gt": now},
             "used_at": None,
         },
-        {
-            "$set": {"used_at": now}
-        },
+        {"$set": {"used_at": now}},
         return_document=ReturnDocument.BEFORE,
     )
+
 
 def send_magic_link_email(recipient_email, magic_link):
     """Send a participant their passwordless sign-in link."""
@@ -65,8 +66,7 @@ def send_magic_link_email(recipient_email, magic_link):
     message["From"] = os.environ["SMTP_SENDER_EMAIL"]
     message["To"] = recipient_email
 
-    message.set_content(
-        f"""Hello,
+    message.set_content(f"""Hello,
 
 You requested access to the ONS survey.
 
@@ -77,8 +77,7 @@ Use the link below to sign in:
 This link expires in 15 minutes and can only be used once.
 
 If you did not request this link, you can ignore this email.
-"""
-    )
+""")
 
     with smtplib.SMTP(
         os.environ["SMTP_SERVER"],

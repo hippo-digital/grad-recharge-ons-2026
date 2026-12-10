@@ -1,4 +1,3 @@
-
 """Generate pre-seeded participant accounts.
 
 Each account receives a unique participant ID.
@@ -23,10 +22,7 @@ def _random_code(length: int) -> str:
 def generate_participant_id() -> str:
     """Return a random ID such as 'K7QM-4XRP-9TBD'."""
     code = _random_code(ID_LENGTH)
-    return "-".join(
-        code[i : i + ID_GROUP]
-        for i in range(0, ID_LENGTH, ID_GROUP)
-    )
+    return "-".join(code[i : i + ID_GROUP] for i in range(0, ID_LENGTH, ID_GROUP))
 
 
 @dataclass(frozen=True)

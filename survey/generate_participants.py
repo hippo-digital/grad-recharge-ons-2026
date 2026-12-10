@@ -1,4 +1,3 @@
-
 """Command-line tool: create participant accounts and a distribution CSV.
 
 Participant accounts use passwordless authentication.
@@ -114,9 +113,7 @@ def run(args, collection) -> Path:
         output.unlink(missing_ok=True)
         raise
 
-    print(
-        f"Saved {len(participants)} accounts to the '{COLLECTION}' collection."
-    )
+    print(f"Saved {len(participants)} accounts to the '{COLLECTION}' collection.")
     print(f"Wrote participant details to {output}")
     print("The CSV contains participant IDs only, not passwords or tokens.")
 
