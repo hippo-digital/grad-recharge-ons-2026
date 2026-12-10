@@ -1,0 +1,23 @@
+{#
+    Shared parts of the statutory content pages: the prototype warning and
+    the marker for information that needs a decision before release.
+
+    Never replace a "not agreed" marker with an invented value. Only use a
+    value that the data protection, accessibility or service owner has
+    approved, and record the decision in docs/statutory-content.md.
+#}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% macro prototypeWarning() %}
+    {% call onsPanel({ "variant": "warn" }) %}
+        <p>
+            This is a training prototype, not a live ONS service. This page is
+            a draft. It has not been reviewed or approved, and some
+            information is missing because it has not been agreed yet.
+        </p>
+    {% endcall %}
+{% endmacro %}
+
+{% macro notAgreed(text) %}
+    <p class="ons-u-mb-m"><strong>Not yet agreed:</strong> {{ text }}</p>
+{% endmacro %}

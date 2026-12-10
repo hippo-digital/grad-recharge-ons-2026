@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "content/_content.html" import prototypeWarning, notAgreed %}
+
+{% set page_title = "Accessibility statement" %}
+
+{#
+    Draft, based on the headings of the GOV.UK sample accessibility statement:
+    https://www.gov.uk/government/publications/sample-accessibility-statement
+    It states no compliance status: that needs a full WCAG 2.2 AA audit.
+    See docs/statutory-content.md before changing it.
+#}
+{% block main %}
+    <h1>Accessibility statement for the ONS Well-being Survey prototype</h1>
+
+    {{ prototypeWarning() }}
+
+    <p>
+        This statement applies to the ONS Well-being Survey prototype: the
+        survey pages, the sign-out pages and the information pages linked
+        from the footer.
+    </p>
+    <p>
+        We want as many people as possible to be able to use this service.
+        The pages are built with the ONS Design System. You should be able to:
+    </p>
+    <ul>
+        <li>change colours, contrast levels and fonts using your browser or device settings</li>
+        <li>zoom in up to 400% without the text spilling off the screen</li>
+        <li>navigate the whole survey using just a keyboard</li>
+        <li>navigate the survey using speech recognition software</li>
+        <li>listen to the survey using a screen reader</li>
+    </ul>
+    <p>
+        These are the aims of the service. Only some of them have been tested
+        so far. See <a href="#preparation">Preparation of this accessibility statement</a>.
+    </p>
+
+    <h2>How accessible this service is</h2>
+    <p>We know some parts of this prototype are not fully accessible or have not been tested yet:</p>
+    <ul>
+        <li>
+            the pages have not been tested with screen readers, speech
+            recognition software or people who use assistive technology
+        </li>
+        <li>
+            the sign-in pages are still being built, so they are not covered
+            by this statement or by the testing described here
+        </li>
+        <li>
+            the page styles, fonts and scripts come from the ONS content
+            delivery network (CDN); if your browser cannot load them, the
+            pages still work but are shown without ONS styling
+        </li>
+        <li>
+            on small screens, the text in the cookie tables is aligned to the
+            right, which can make it harder to read
+        </li>
+        <li>
+            on small screens, the Sign out link above the page content is not
+            inside a page region, so screen reader users who move between
+            regions may miss it
+        </li>
+        <li>
+            on very narrow screens with text made twice as large, some long
+            words are split across lines
+        </li>
+    </ul>
+
+    <h2>Feedback and contact information</h2>
+    <p>
+        If you need information on this service in a different format, or you
+        find a problem that is not listed on this page, you should be able to
+        contact us.
+    </p>
+    {{ notAgreed("the contact details, the formats we can provide and how long it will take us to reply.") }}
+
+    <h2>Enforcement procedure</h2>
+    <p>
+        The Equality and Human Rights Commission (EHRC) is responsible for
+        enforcing the Public Sector Bodies (Websites and Mobile Applications)
+        (No. 2) Accessibility Regulations 2018 (the ‘accessibility
+        regulations’). If you’re not happy with how we respond to your
+        complaint, contact the
+        <a href="https://www.equalityadvisoryservice.com/">Equality Advisory and Support Service (EASS)</a>.
+    </p>
+    {{ notAgreed("whether the accessibility regulations apply to this service, which depends on who runs it and who it is for.") }}
+
+    <h2>Technical information about this service’s accessibility</h2>
+    <p>
+        The service should meet the Web Content Accessibility Guidelines
+        (WCAG) version 2.2 AA standard.
+    </p>
+
+    <h3>Compliance status</h3>
+    <p>
+        This prototype does not have a compliance status yet. It needs a
+        full audit against the WCAG 2.2 AA standard before we can say whether
+        it is fully, partially or not compliant.
+    </p>
+
+    <h3>Non-accessible content</h3>
+    <p>
+        We have not found any content that fails the WCAG 2.2 AA standard in
+        the testing done so far. Because that testing is incomplete, there
+        may be problems we have not found.
+    </p>
+
+    <h2>What we’re doing to improve accessibility</h2>
+    <p>Before the service goes live, we plan to:</p>
+    <ul>
+        <li>have the service audited against the WCAG 2.2 AA standard</li>
+        <li>test the service with screen readers and speech recognition software</li>
+        <li>test the sign-in pages once they are built</li>
+        <li>update this statement with the results</li>
+    </ul>
+
+    <h2 id="preparation">Preparation of this accessibility statement</h2>
+    <p>This draft statement was prepared on 9 December 2026. It has not been reviewed or approved.</p>
+    <p>
+        The project team tested the prototype on 9 December 2026, in one
+        browser (Chromium). We used automated accessibility checks (axe-core)
+        and scripted browser checks of keyboard navigation, visible focus,
+        headings, page regions, colour contrast, zoom, text spacing and screen
+        sizes from 320 pixels wide upwards. We also looked at screenshots of
+        each page. Nobody using assistive technology has tested the service.
+    </p>
+    {{ notAgreed("who will review this statement, and when.") }}
+{% endblock %}

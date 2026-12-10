@@ -4,10 +4,22 @@
     from the ONS CDN.
 
     A page extends this file, sets "page_title" and fills the "main" block.
+    "survey_demo_banner" is only defined for the local development
+    demonstration (survey/demo.py); elsewhere no banner is shown.
+    "show_sign_out" is true only when a verified participant is signed in
+    (survey/routes.py). On larger screens Sign out is the header button. The
+    header hides it on small screens, so a link is shown above the main
+    content there instead. The ONS layout would also add a Sign out button to
+    the footer on small screens; the "footer" block below leaves it out, so
+    there is exactly one Sign out control at every width. Both go to the
+    sign-out confirmation page; only its form signs out.
+    The footer's "legal" row links to the accessibility statement, privacy
+    notice and cookie information on every page (survey/templates/content/).
     See the Design System for the "pageConfig" options:
     https://service-manual.ons.gov.uk/design-system/foundations/page-template
 #}
 {% extends "layout/_template.njk" %}
+{% from "components/footer/_macro.njk" import onsFooter %}
 
 {% set service_name = "ONS Well-being Survey" %}
 {% set pageConfig = {
@@ -15,9 +27,69 @@
     "header": {
         "title": service_name,
         "titleUrl": url_for("survey.index"),
-        "mastheadLogoUrl": url_for("survey.index")
+        "mastheadLogoUrl": url_for("survey.index"),
+        "signoutButton": {
+            "text": "Sign out",
+            "url": url_for("survey.sign_out")
+        } if show_sign_out else none
     },
     "footer": {
-        "oglLink": true
-    }
+        "oglLink": true,
+        "legal": [
+            {
+                "itemsList": [
+                    {
+                        "text": "Accessibility statement",
+                        "url": url_for("survey.accessibility_statement")
+                    },
+                    {
+                        "text": "Privacy notice",
+                        "url": url_for("survey.privacy_notice")
+                    },
+                    {
+                        "text": "Cookies",
+                        "url": url_for("survey.cookies")
+                    }
+                ]
+            }
+        ]
+    },
+    "announcementBanner": survey_demo_banner
 } %}
+
+{% block preMain %}
+    {{ super() }}
+    {% if show_sign_out %}
+        <p class="ons-u-d-no@m ons-u-mt-s ons-u-mb-no">
+            <a href="{{ url_for('survey.sign_out') }}" data-sign-out-link>Sign out</a>
+        </p>
+    {% endif %}
+{% endblock %}
+
+{#
+    The same footer as layout/_template.njk (Design System 73.13.1), without
+    "button": the layout passes the header's sign-out button to the footer,
+    which would duplicate the Sign out link above on small screens. Check this
+    block when updating the Design System version.
+#}
+{% block footer %}
+    {% if pageConfig.footer %}
+        {{
+            onsFooter({
+                "wide": pageConfig.wide,
+                "fullWidth": pageConfig.fullWidth,
+                "classes": "ons-page__footer",
+                "lang": currentLanguageIsoCode,
+                "rows": pageConfig.footer.rows,
+                "cols": pageConfig.footer.cols,
+                "footerLogo": pageConfig.footer.footerLogo,
+                "crest": pageConfig.footer.crest,
+                "oglLink": pageConfig.footer.oglLink,
+                "footerWarning": pageConfig.footer.footerWarning,
+                "copyrightDeclaration": pageConfig.footer.copyrightDeclaration,
+                "newTabWarning": pageConfig.footer.newTabWarning,
+                "legal": pageConfig.footer.legal
+            })
+        }}
+    {% endif %}
+{% endblock %}

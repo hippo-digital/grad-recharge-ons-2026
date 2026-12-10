@@ -1,17 +1,21 @@
+{#
+    Participant welcome page. Participants sign in with the reusable
+    sign-in link or participant ID and access code from the recruitment
+    company; no email address is asked
+    for here.
+#}
 {% extends "base.html" %}
-{% from "components/panel/_macro.njk" import onsPanel %}
 
-{% set page_title = "Example page" %}
+{% set page_title = "Wellbeing survey" %}
 
 {% block main %}
-    <h1>Example page</h1>
-    <p>This is an example page. It uses the ONS Design System page layout.</p>
-
-    {% call onsPanel({ "variant": "info" }) %}
-        <p>
-            Use the Design System components as Jinja macros. Import a macro
-            from <code>components/&lt;name&gt;/_macro.njk</code>, as this page
-            does for the panel.
-        </p>
-    {% endcall %}
+    <h1>Wellbeing survey</h1>
+    <p>This short survey asks how you feel about your life. It takes about 5 minutes.</p>
+    <p>Your answers are saved as you go. You can stop and continue later, on this or another device, using the sign-in details you were sent. Once you submit your answers, you cannot change them.</p>
+    {% if show_sign_out %}
+        <p><a href="{{ url_for('survey.question', number=1) }}">Start the survey</a></p>
+    {% else %}
+        <p>To start, open the sign-in link in your invitation, or <a href="{{ url_for('invitation.sign_in') }}">sign in with your participant ID and access code</a>.</p>
+    {% endif %}
+    <p>We do not ask for your name or email address. Read the <a href="{{ url_for('survey.privacy_notice') }}">privacy notice</a> to find out how we use your answers.</p>
 {% endblock %}

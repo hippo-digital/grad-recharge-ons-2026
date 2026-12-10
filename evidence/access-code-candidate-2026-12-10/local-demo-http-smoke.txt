@@ -1,0 +1,28 @@
+PASS welcome page 200, no email field
+PASS welcome page heading
+PASS sign-in form asks only for participant ID and access code
+PASS invitations page reachable locally
+PASS session cookie Secure; HttpOnly; SameSite=Lax
+PASS three fictional sign-in links
+PASS invitations page refuses forwarded request
+PASS opening link shows the filled-in form, no-store, no-referrer
+PASS still signed out before submitting the form
+PASS submitting the form signs in (303 to /)
+PASS laptop answers 1
+PASS laptop answers 2
+PASS same link signs in a second device
+PASS second device resumes at question 3
+PASS second device sees the saved answer
+PASS phone answers 3
+PASS phone answers 4
+PASS check answers
+PASS phone submits
+PASS laptop cannot submit again
+PASS reusing the link after submission shows Already completed
+PASS sign out 303
+PASS replayed pre-sign-out cookie refused
+PASS wrong access code refused
+PASS public /accessibility-statement
+PASS public /privacy-notice
+PASS public /cookies
+27 passed, 0 failed

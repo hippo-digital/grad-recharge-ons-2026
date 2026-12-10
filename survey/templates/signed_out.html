@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "You have signed out" %}
+
+{% block main %}
+    {% call onsPanel({
+        "variant": "success",
+        "title": "You have signed out",
+        "headingLevel": 1
+    }) %}
+        <p>Your session has ended. To continue the survey, sign in again.</p>
+        <p>If you are using a shared device, close the browser.</p>
+    {% endcall %}
+{% endblock %}

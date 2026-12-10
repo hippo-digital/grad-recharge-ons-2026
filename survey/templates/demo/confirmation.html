@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+{% from "components/button/_macro.njk" import onsButton %}
+{% from "demo/_macros.html" import answers_table %}
+
+{% set page_title = "Answers submitted" %}
+
+{% block main %}
+    {% call onsPanel({ "variant": "success", "iconType": "check" }) %}
+        <h1>Answers submitted</h1>
+        <p>Thank you, {{ participant_name }}. Your answers have been saved and can no longer be changed.</p>
+    {% endcall %}
+
+    <div class="ons-u-mt-l">
+        {{ answers_table(questions, answers, "Submitted answers") }}
+    </div>
+
+    <p class="ons-u-mt-l">This confirmation belongs to the development demonstration, not the real participant journey.</p>
+    {{ onsButton({ "text": "Back to demonstration controls", "url": url_for("survey_demo.dashboard"), "variants": "secondary" }) }}
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+{% from "components/button/_macro.njk" import onsButton %}
+{% from "demo/_macros.html" import demo_form, answers_table with context %}
+
+{% set page_title = "Survey state demonstration" %}
+
+{% block main %}
+    <h1>Survey state demonstration</h1>
+
+    {% call onsPanel({ "variant": "warn" }) %}
+        <p>
+            Development demonstration only. This page is not the real participant
+            journey: there is no sign-in, the questionnaire is a simplified stand-in,
+            and all participants and answers are fictional and held in memory.
+        </p>
+    {% endcall %}
+
+    {% if message %}
+        <div role="status" class="ons-u-mt-m">
+            {% call onsPanel({ "variant": "success", "iconType": "check" }) %}
+                <p>{{ message }}</p>
+            {% endcall %}
+        </div>
+    {% endif %}
+
+    <h2 class="ons-u-mt-l">1. Survey availability</h2>
+    <p id="survey-state">The demonstration survey is <strong>{{ "open" if survey_open else "closed" }}</strong>.</p>
+    {% if survey_open %}
+        {{ demo_form(url_for("survey_demo.set_survey_state"), "Close the survey", {"state": "closed"}, "secondary") }}
+    {% else %}
+        {{ demo_form(url_for("survey_demo.set_survey_state"), "Open the survey", {"state": "open"}, "secondary") }}
+    {% endif %}
+
+    <h2 class="ons-u-mt-l">2. Fictional participants</h2>
+    <p>You are acting as <strong id="current-participant">{{ current_name }}</strong>.</p>
+    <table class="ons-table">
+        <caption class="ons-table__caption ons-u-vh">Fictional participants and their submission status</caption>
+        <thead class="ons-table__head">
+            <tr class="ons-table__row">
+                <th scope="col" class="ons-table__header">Participant</th>
+                <th scope="col" class="ons-table__header">Status</th>
+                <th scope="col" class="ons-table__header">Action</th>
+            </tr>
+        </thead>
+        <tbody class="ons-table__body">
+            {% for participant in participants %}
+                <tr class="ons-table__row">
+                    <td class="ons-table__cell">{{ participant.name }}</td>
+                    <td class="ons-table__cell">{{ "Submitted" if participant.completed else "Not submitted" }}</td>
+                    <td class="ons-table__cell">
+                        {% if participant.id == current %}
+                            Current participant
+                        {% else %}
+                            {{ demo_form(url_for("survey_demo.select_participant"), "Act as " ~ participant.name, {"participant_id": participant.id}, "secondary") }}
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 class="ons-u-mt-l">3. Participant journey</h2>
+    <p>
+        Start the journey as {{ current_name }}. The app checks completion first,
+        then availability, and shows the questionnaire, the Already completed
+        page or the Survey closed page.
+    </p>
+    {{ onsButton({ "text": "Start the survey as " ~ current_name, "url": url_for("survey_demo.questionnaire") }) }}
+
+    {% if current_answers %}
+        <h3 class="ons-u-mt-l">Try to submit again</h3>
+        <p>
+            These buttons send a final Save directly, as a double click or the
+            browser back button would. The stored answers must not change.
+        </p>
+        {{ answers_table(questions, current_answers, "Stored answers for " ~ current_name) }}
+        {{ demo_form(url_for("survey_demo.submit"), "Submit the same answers again", current_answers, "secondary") }}
+        {{ demo_form(url_for("survey_demo.submit"), "Try to change the submitted answers", changed_answers, "secondary") }}
+    {% endif %}
+
+    <h2 class="ons-u-mt-l">4. Reset</h2>
+    <p>Reopen the survey, remove all fictional submissions and act as Participant A again.</p>
+    {{ demo_form(url_for("survey_demo.reset"), "Reset demonstration data", {}, "secondary") }}
+{% endblock %}

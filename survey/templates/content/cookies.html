@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "content/_content.html" import prototypeWarning, notAgreed %}
+{% from "components/table/_macro.njk" import onsTable %}
+
+{% set page_title = "Cookies" %}
+
+{#
+    Draft. It lists the cookies found in a browser check of this app on
+    9 December 2026 (docs/statutory-content.md), updated on 10 December 2026
+    for the access-code candidate from code review and an HTTP check, not a
+    new browser check. Check again in a browser
+    whenever the pages, the sign-in or the CDN change: this page must list
+    every cookie that is actually set, including third-party cookies.
+    Do not describe the cookies as "essential only" or "strictly necessary"
+    unless that has been agreed.
+#}
+{% set cookieHeadings = [
+    {"value": "Name"},
+    {"value": "Set by"},
+    {"value": "Purpose"},
+    {"value": "Expires"}
+] %}
+
+{% block main %}
+    <h1>Cookies</h1>
+
+    {{ prototypeWarning() }}
+
+    <p>
+        Cookies are small files saved on your phone, tablet or computer when
+        you visit a website.
+    </p>
+    <p>
+        This page lists the cookies that were set when we checked the
+        prototype on 9 December 2026. We did not find any analytics or
+        advertising cookies.
+    </p>
+
+    <h2>Cookies set by this service</h2>
+    {{
+        onsTable({
+            "caption": "Cookies set by the ONS Well-being Survey prototype",
+            "ariaLabel": "Cookies set by the ONS Well-being Survey prototype",
+            "hideCaption": true,
+            "variants": "responsive",
+            "ths": cookieHeadings,
+            "trs": [
+                {
+                    "tds": [
+                        {"value": "session", "data": "Name"},
+                        {"value": "This service", "data": "Set by"},
+                        {"value": "Keeps a security code that checks survey forms were sent from this service and, once you sign in, a random code that our server uses to recognise your signed-in session. After you sign out, it briefly remembers that you signed out. It does not contain your answers, your access code or your participant ID.", "data": "Purpose"},
+                        {"value": "When you close your browser", "data": "Expires"}
+                    ]
+                }
+            ]
+        })
+    }}
+    <p>
+        This cookie is set when you open the sign-in page or your sign-in
+        link, a survey question or sign out. It is not set when you only read pages
+        such as this one. Your signed-in session ends on our server after 30
+        minutes without activity, 2 hours after you signed in, or when you
+        sign out, even if the cookie is still in your browser. Your access code
+        keeps working after you sign out.
+    </p>
+    {{ notAgreed("how long a signed-in session lasts. This page must be checked again in a browser when they are decided.") }}
+
+    <h2>Cookies set by other organisations</h2>
+    <p>
+        The pages load their styles and fonts from the ONS content delivery
+        network (CDN), cdn.ons.gov.uk. When they load, the CDN sets this
+        cookie for the ons.gov.uk website. It is set on the first page you
+        visit, including this one.
+    </p>
+    {{
+        onsTable({
+            "caption": "Cookies set by the ONS content delivery network",
+            "ariaLabel": "Cookies set by the ONS content delivery network",
+            "hideCaption": true,
+            "variants": "responsive",
+            "ths": cookieHeadings,
+            "trs": [
+                {
+                    "tds": [
+                        {"value": "__cf_bm", "data": "Name"},
+                        {"value": "Cloudflare, for cdn.ons.gov.uk", "data": "Set by"},
+                        {"value": "Cloudflare says it uses this cookie to tell people from automated programs (bots). It does not contain your answers or your participant ID.", "data": "Purpose"},
+                        {"value": "After 30 minutes without activity", "data": "Expires"}
+                    ]
+                }
+            ]
+        })
+    }}
+    <p>
+        <a href="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/">Read Cloudflare’s description of its cookies</a>.
+    </p>
+
+    <h2>Your cookie choices</h2>
+    <p>
+        This prototype does not ask for your consent to cookies and has no
+        cookie settings.
+    </p>
+    {{ notAgreed("whether the cookie set by the CDN is strictly necessary for this service. If it is not, the service must either ask for your consent before setting it or stop loading files from the CDN.") }}
+    <p>
+        You can block or delete cookies in your browser settings. If you
+        block the session cookie, you will not be able to submit the survey.
+        If you block the CDN cookie, the pages may still load.
+    </p>
+{% endblock %}

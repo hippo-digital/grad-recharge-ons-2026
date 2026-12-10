@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Sign in required" %}
+
+{% block main %}
+    <h1>Sign in required</h1>
+    {% call onsPanel({ "variant": "info" }) %}
+        <p>You need to sign in before you can answer the survey questions.</p>
+        <p><a href="{{ url_for('invitation.sign_in') }}">Sign in with your participant ID and access code</a></p>
+    {% endcall %}
+{% endblock %}
