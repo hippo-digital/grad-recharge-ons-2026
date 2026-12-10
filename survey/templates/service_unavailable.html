@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Service temporarily unavailable" %}
+
+{% block main %}
+    <h1>Service temporarily unavailable</h1>
+    {% call onsPanel({ "variant": "info" }) %}
+        <p>Sorry, the survey is temporarily unavailable. Try again later.</p>
+        <p>If you were submitting your answers, we could not confirm that they were received. Do not assume they were saved.</p>
+    {% endcall %}
+{% endblock %}

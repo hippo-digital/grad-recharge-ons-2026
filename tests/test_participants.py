@@ -71,7 +71,6 @@ def test_record_has_hash_but_no_access_code_or_email():
         "access_code_hash",
         "batch",
         "created_at",
-        "survey_completed",
     }
     assert participant.access_code not in str(record)
     assert normalise_code(participant.access_code) not in str(record)

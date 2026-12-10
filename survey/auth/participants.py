@@ -14,7 +14,7 @@ from survey.auth.passwords import hash_password, verify_password
 
 # Uppercase letters and digits without characters that are easy to confuse:
 # 0/O and 1/I/L.
-ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # pragma: allowlist secret
 GROUP = 4
 
 ID_LENGTH = 12  # for example K7QM-4XRP-9TBD
@@ -72,7 +72,6 @@ class Participant:
             "access_code_hash": self.access_code_hash,
             "batch": batch,
             "created_at": created_at,
-            "survey_completed": False,
         }
 
 

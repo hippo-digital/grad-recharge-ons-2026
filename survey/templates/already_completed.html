@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+
+{% set page_title = "Already completed" %}
+
+{% block main %}
+    <h1>Already completed</h1>
+    {% call onsPanel({ "variant": "info" }) %}
+        <p>You have already submitted this survey. Your answers cannot be changed.</p>
+    {% endcall %}
+{% endblock %}

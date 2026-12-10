@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "components/button/_macro.njk" import onsButton %}
+{% from "components/summary/_macro.njk" import onsSummary %}
+
+{% set page_title = "Check your answers" %}
+
+{% block main %}
+    <h1>Check your answers</h1>
+    <p>You cannot change your answers after you submit.</p>
+
+    {{
+        onsSummary({
+            "summaries": summaries
+        })
+    }}
+
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ onsButton({"text": "Submit answers"}) }}
+    </form>
+{% endblock %}

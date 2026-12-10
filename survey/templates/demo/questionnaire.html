@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components/panel/_macro.njk" import onsPanel %}
+{% from "components/error/_macro.njk" import onsError %}
+{% from "components/button/_macro.njk" import onsButton %}
+
+{% set page_title = ("Error: " if errors else "") ~ "Demonstration questionnaire" %}
+
+{% block main %}
+    {% if errors %}
+        {% call onsPanel({ "variant": "error", "title": "There is a problem with your answers" }) %}
+            <ol class="ons-list">
+                {% for key in errors %}
+                    <li class="ons-list__item"><a href="#{{ key }}" class="ons-list__link">{{ errors[key] }} for question {{ loop.index }}</a></li>
+                {% endfor %}
+            </ol>
+        {% endcall %}
+    {% endif %}
+
+    <h1>Demonstration questionnaire</h1>
+    <p>
+        You are acting as <strong>{{ participant_name }}</strong>. This simplified
+        stand-in is not the real questionnaire. Sample answers are filled in for you.
+    </p>
+
+    <form method="post" action="{{ url_for('survey_demo.submit') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% for key, question in questions.items() %}
+            {% set field %}
+                <div class="ons-field">
+                    <label class="ons-label" for="{{ key }}">{{ loop.index }}. {{ question }}</label>
+                    <input type="text" inputmode="numeric" id="{{ key }}" name="{{ key }}"
+                        value="{{ values.get(key, '') }}"
+                        class="ons-input ons-input--text ons-input-type__input ons-input-number--w-2{{ ' ons-input--error' if key in errors }}">
+                </div>
+            {% endset %}
+            <div class="ons-u-mb-l">
+                {% if key in errors %}
+                    {% call onsError({ "id": key ~ "-error", "text": errors[key] }) %}{{ field }}{% endcall %}
+                {% else %}
+                    {{ field }}
+                {% endif %}
+            </div>
+        {% endfor %}
+        {{ onsButton({ "text": "Save and submit", "type": "submit" }) }}
+    </form>
+{% endblock %}
