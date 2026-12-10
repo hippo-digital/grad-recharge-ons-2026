@@ -1,4 +1,3 @@
-
 import csv
 import re
 import stat
@@ -12,9 +11,7 @@ from survey.auth.participants import (
     generate_participants,
 )
 
-ID_RE = re.compile(
-    rf"^[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}$"
-)
+ID_RE = re.compile(rf"^[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}$")
 
 
 class FakeCollection:
@@ -124,10 +121,7 @@ def test_cli_writes_db_records_and_csv(tmp_path):
     assert len(rows) == 3
     assert set(rows[0]) == {"participant_id", "batch"}
 
-    records = {
-        document["participant_id"]: document
-        for document in collection.docs
-    }
+    records = {document["participant_id"]: document for document in collection.docs}
 
     for row in rows:
         record = records[row["participant_id"]]
@@ -145,9 +139,7 @@ def test_cli_default_output_path(tmp_path, monkeypatch):
         collection=FakeCollection(),
     )
 
-    [output] = (
-        tmp_path / "output"
-    ).glob("participants-b1-*.csv")
+    [output] = (tmp_path / "output").glob("participants-b1-*.csv")
 
     assert stat.S_IMODE(output.stat().st_mode) == 0o600
 
