@@ -54,3 +54,12 @@ class FakeStore:
 @pytest.fixture
 def fake_store():
     return FakeStore()
+
+
+@pytest.fixture
+def sign_in_harness():
+    """The real invitation-link sign-in with in-memory services, for
+    tests/test_log_privacy.py."""
+    from tests.invitation_harness import InvitationJourney, InvitationSignInHarness
+
+    return InvitationSignInHarness(InvitationJourney())

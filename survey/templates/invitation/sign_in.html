@@ -1,21 +1,28 @@
+{#
+    Isaac's access-code form (feature/access-code-sign-in, 6e200cf), with a
+    form token and posting to the integrated sign-in route. The sign-in link
+    fills in both fields; the participant still selects the button. No email
+    address is asked for.
+#}
 {% extends "base.html" %}
 {% from "components/panel/_macro.njk" import onsPanel %}
 {% from "components/input/_macro.njk" import onsInput %}
 {% from "components/button/_macro.njk" import onsButton %}
 
-{% set page_title = "Sign in" %}
+{% set page_title = "Sign in to the survey" %}
 
 {% block main %}
     {% if error %}
         {% call onsPanel({ "variant": "error", "title": "There is a problem with this page" }) %}
-            <p>{{ error }}</p>
+            <p><a href="#participant_id">{{ error }}</a></p>
         {% endcall %}
     {% endif %}
 
-    <h1>Start the survey</h1>
-    <p>Enter the participant ID and access code from your invitation email.</p>
+    <h1>Sign in to the survey</h1>
+    <p>Enter the participant ID and access code from your invitation. If you opened your sign-in link, they are already filled in.</p>
+    <p>You can sign in again with the same details, on this or another device, to continue where you left off.</p>
 
-    <form method="post" action="{{ url_for('auth.submit_sign_in') }}" autocomplete="off">
+    <form method="post" action="{{ url_for('invitation.submit_sign_in') }}" autocomplete="off" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {{ onsInput({
             "id": "participant_id",

@@ -121,7 +121,7 @@ def test_demo_is_local_only(demo_client, address):
 
 def test_homepage_is_unchanged_when_demo_enabled(demo_client):
     page = text(demo_client.get("/"))
-    assert "<h1>Example page</h1>" in page
+    assert "<h1>Wellbeing survey</h1>" in page
     assert "Development demonstration" not in page
 
 

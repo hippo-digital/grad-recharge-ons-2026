@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "content/_content.html" import prototypeWarning, notAgreed %}
+
+{% set page_title = "Privacy notice" %}
+
+{#
+    Draft. It covers the information the ICO says people must be told when
+    their data is collected from them (UK GDPR Article 13):
+    https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/right-to-be-informed/
+    The facts about the app come from docs/data-privacy.md. Every decision
+    that has not been made is marked "Not yet agreed". Never fill one in
+    without approval; see docs/statutory-content.md.
+#}
+{% block main %}
+    <h1>Privacy notice for the ONS Well-being Survey prototype</h1>
+
+    {{ prototypeWarning() }}
+
+    <h2>Summary</h2>
+    <ul>
+        <li>The survey asks 4 questions about your well-being. You answer each one with a number from 0 to 10.</li>
+        <li>We store your answers with a participant ID. The survey does not ask for or store your name, email address or other contact details.</li>
+        <li>The recruitment company keeps your name and contact details, sends you your sign-in details and can link your participant ID to you, so your answers are still personal information.</li>
+        <li>Who is responsible for your information, why we can use it and how long we keep it have not been agreed yet.</li>
+        <li>You can complain to the Information Commissioner’s Office (ICO).</li>
+    </ul>
+
+    <h2>Who is responsible for your information</h2>
+    {{ notAgreed("the name and contact details of the organisation responsible for your information (the data controller), and the contact details of its data protection officer.") }}
+
+    <h2>What information we collect</h2>
+    <h3>Your answers</h3>
+    <p>
+        Your answers to the 4 questions, the date and time you submitted
+        them, and your participant ID. Before you submit, we also keep the
+        answers you have given so far, so that you can go back and change
+        them.
+    </p>
+    <p>
+        Questions about how anxious or happy you feel may count as
+        information about your health.
+    </p>
+    {{ notAgreed("whether your answers are treated as health information, which needs extra protection by law.") }}
+
+    <h3>Your account</h3>
+    <p>
+        Your participant ID, the group of participants you were invited with,
+        and when your account was created.
+    </p>
+    <p>
+        You sign in with the participant ID and access code the recruitment
+        company sent you, or the sign-in link that fills them in. You can use
+        them more than once, on different devices. We keep your participant
+        ID and a scrambled copy of your access code (not the code itself).
+        The survey never asks for your email address.
+    </p>
+    <p>
+        Each time you sign in we keep a record that links a random code in
+        your browser's cookie to your participant ID until you sign out or
+        the session ends.
+    </p>
+    <p>
+        Anyone who has your access code or sign-in link can open your
+        unfinished answers, so do not share them. If you think someone else
+        has them, contact the organisation that sent them.
+    </p>
+    {{ notAgreed("how the recruitment company sends sign-in details, and when they stop working. Stakeholders have said two weeks; the prototype does not yet end them automatically.") }}
+
+    <h3>Technical information</h3>
+    <p>
+        When you use the survey, our server records the IP address of your
+        device, the date and time, the address of the page you asked for and
+        whether it loaded. It does not record your answers or the part of a
+        web address that can contain your participant ID.
+    </p>
+    <p>
+        We use one cookie to keep the survey secure. See
+        <a href="{{ url_for('survey.cookies') }}">Cookies</a> for the cookies
+        set when you use the survey, including one that is not set by us.
+    </p>
+
+    <h2>Why we use your information</h2>
+    <p>We use your information to:</p>
+    <ul>
+        <li>test a short online version of the ONS personal well-being questions</li>
+        <li>let you sign in and make sure only you can see and change your answers</li>
+        <li>make sure each participant can submit the survey only once</li>
+        <li>protect the survey from misuse and fix problems</li>
+    </ul>
+
+    <h2>Our lawful basis for using your information</h2>
+    {{ notAgreed("the lawful basis for using your information and, if your answers are health information, the extra condition that allows it. If the basis is consent, this notice must explain how to withdraw it.") }}
+
+    <h2>Whether you have to take part</h2>
+    {{ notAgreed("whether taking part is voluntary, and what happens if you do not answer.") }}
+
+    <h2>Who we share your information with</h2>
+    <p>
+        The pages load their styles, fonts and scripts from the ONS content
+        delivery network (CDN), cdn.ons.gov.uk. Your browser sends your IP
+        address and details about your browser to it. Our checks show the
+        CDN is provided through Cloudflare and Amazon CloudFront.
+    </p>
+    {{ notAgreed("who else can see your information, such as the people who run the database, and whether any of it is stored or accessed outside the UK.") }}
+
+    <h2>How long we keep your information</h2>
+    {{ notAgreed("how long we keep your answers, your account, unfinished answers and server records. At present the prototype deletes signed-in session records after 2 hours at most, and unfinished answers 30 days after you last changed them. It does not delete anything else automatically. These periods are proposals.") }}
+
+    <h2>Automated decisions</h2>
+    <p>
+        This prototype does not use your answers to make decisions about you
+        or to build a profile of you.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>
+        Under data protection law you have rights over your personal
+        information. Depending on the lawful basis, these can include the
+        right to:
+    </p>
+    <ul>
+        <li>get a copy of your information</li>
+        <li>have your information corrected</li>
+        <li>have your information deleted</li>
+        <li>restrict or object to how we use your information</li>
+        <li>move your information to another organisation</li>
+    </ul>
+    {{ notAgreed("which of these rights apply, and how to use them.") }}
+
+    <h2>How to complain</h2>
+    {{ notAgreed("how to contact us about how we use your information.") }}
+    <p>
+        You can also complain to the Information Commissioner’s Office (ICO).
+        <a href="https://ico.org.uk/make-a-complaint/">Find out how to make a complaint on the ICO website</a>.
+    </p>
+
+    <h2>Changes to this notice</h2>
+    <p>This draft notice was written on 9 December 2026 and updated on 10 December 2026 to describe sign-in with a participant ID and access code. It has not been reviewed or approved.</p>
+{% endblock %}

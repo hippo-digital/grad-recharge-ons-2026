@@ -635,7 +635,19 @@ def test_no_sign_in_or_test_routes_are_registered(journey_app):
         for rule in journey_app.url_map.iter_rules()
         if rule.endpoint.startswith("survey.")
     }
-    assert rules == {"/", "/questions/<int:number>", "/check-answers", "/confirmation"}
+    assert rules == {
+        "/",
+        "/questions/<int:number>",
+        "/check-answers",
+        "/confirmation",
+        "/sign-out",
+        "/signed-out",
+        # Public statutory content pages (tests/test_statutory_pages.py).
+        "/accessibility-statement",
+        "/privacy-notice",
+        "/cookies",
+    }
+    assert not any("sign-in" in rule or "login" in rule for rule in rules)
 
 
 def test_secret_key_of_minimum_length_is_accepted(journey):

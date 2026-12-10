@@ -6,7 +6,9 @@ configuration is missing, so the routes show the service-unavailable page
 instead of continuing without it.
 
 Objects with a true "test_only" attribute (the in-memory doubles in tests/)
-are refused unless the app is in testing mode.
+are refused unless the app is in testing mode. Objects with a true
+"local_demo_only" attribute (the in-memory stores used by survey/local_demo.py)
+are refused unless the app is in debug or testing mode.
 """
 
 import atexit
@@ -19,7 +21,7 @@ from flask import Flask, current_app
 from survey.drafts import DraftStore
 from survey.mongo_survey_state import create_mongo_store_from_env
 from survey.participant_identity import AuthenticationNotConfigured, ParticipantIdentity
-from survey.survey_state import SurveyStateService, SurveyStorageError
+from survey.survey_state import SurveyStateService, SurveyStorageError, error_types
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,10 @@ def _is_test_only(component) -> bool:
     return bool(getattr(component, "test_only", False))
 
 
+def _is_local_demo_only(component) -> bool:
+    return bool(getattr(component, "local_demo_only", False))
+
+
 def init_journey(
     app: Flask,
     *,
@@ -62,13 +68,15 @@ def init_journey(
     draft_store: DraftStore | None,
     identity: ParticipantIdentity | None,
 ) -> None:
+    components = [
+        survey_service,
+        survey_service.store if survey_service is not None else None,
+        draft_store,
+        identity,
+    ]
+    if not (app.testing or app.debug):
+        refuse_local_demo_components(components)
     if not app.testing:
-        components = [
-            survey_service,
-            survey_service.store if survey_service is not None else None,
-            draft_store,
-            identity,
-        ]
         if any(_is_test_only(component) for component in components):
             raise RuntimeError(
                 "Test-only survey services can only be used when TESTING is set"
@@ -83,6 +91,14 @@ def init_journey(
         draft_store,
         identity if identity is not None else AuthenticationNotConfigured(),
     )
+
+
+def refuse_local_demo_components(components) -> None:
+    if any(_is_local_demo_only(component) for component in components):
+        raise RuntimeError(
+            "In-memory demonstration services can only be used in debug or "
+            "testing mode"
+        )
 
 
 def _survey_service(app: Flask, services: _JourneyServices) -> SurveyStateService:
@@ -100,6 +116,24 @@ def _survey_service(app: Flask, services: _JourneyServices) -> SurveyStateServic
             atexit.register(store.close)
             services.survey_service = SurveyStateService(store)
     return services.survey_service
+
+
+def _signed_in_participant(identity: ParticipantIdentity) -> str | None:
+    """Ask the identity provider who is signed in; None for nobody.
+
+    If the provider fails, log the exception types only and raise
+    JourneyUnavailable without chaining, so Flask's default error handler
+    never logs the provider's message, which could quote a participant ID,
+    session reference or credential.
+    """
+    try:
+        participant_id = identity.current_participant_id()
+    except Exception as exc:
+        logger.error("Identity provider failed (%s)", error_types(exc))
+        raise JourneyUnavailable("Identity provider failed") from None
+    if not isinstance(participant_id, str) or not participant_id:
+        return None
+    return participant_id
 
 
 def current_journey() -> Journey:
@@ -122,8 +156,8 @@ def current_journey() -> Journey:
     if services.draft_store is None:
         raise JourneyUnavailable("No draft answer store is configured")
 
-    participant_id = services.identity.current_participant_id()
-    if not isinstance(participant_id, str) or not participant_id:
+    participant_id = _signed_in_participant(services.identity)
+    if participant_id is None:
         raise ParticipantNotSignedIn()
 
     return Journey(
@@ -132,3 +166,31 @@ def current_journey() -> Journey:
         survey_id=survey_id,
         participant_id=participant_id,
     )
+
+
+def session_identity() -> tuple[ParticipantIdentity, str | None]:
+    """Return the identity provider and the signed-in participant, if any.
+
+    For sign-out, which needs only a usable session (SECRET_KEY), not the
+    survey's storage. Raises JourneyUnavailable without a usable SECRET_KEY,
+    or if the identity provider fails.
+    """
+    app = current_app._get_current_object()
+    secret_key = app.config.get("SECRET_KEY")
+    if not isinstance(secret_key, str) or len(secret_key) < MIN_SECRET_KEY_LENGTH:
+        raise JourneyUnavailable("SECRET_KEY is missing or too short")
+    identity = app.extensions[EXTENSION].identity
+    return identity, _signed_in_participant(identity)
+
+
+def current_identity() -> ParticipantIdentity:
+    """Return the identity provider, for sign-in routes that start a session.
+
+    Raises JourneyUnavailable without a usable SECRET_KEY, because a session
+    cannot be held without one.
+    """
+    app = current_app._get_current_object()
+    secret_key = app.config.get("SECRET_KEY")
+    if not isinstance(secret_key, str) or len(secret_key) < MIN_SECRET_KEY_LENGTH:
+        raise JourneyUnavailable("SECRET_KEY is missing or too short")
+    return app.extensions[EXTENSION].identity

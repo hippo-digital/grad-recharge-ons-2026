@@ -8,6 +8,7 @@ authentication and Sadeed owns the questionnaire.
 
 import hmac
 import logging
+import os
 import secrets
 from collections.abc import Mapping
 from threading import Lock
@@ -35,6 +36,12 @@ logger = logging.getLogger(__name__)
 DEMO_SURVEY_ID = "demo-wellbeing"
 EXTENSION_KEY = "survey_demo"
 LOOPBACK_ADDRESSES = {"127.0.0.1", "::1"}
+PROXY_HEADERS = (
+    "X-Forwarded-For",
+    "X-Forwarded-Host",
+    "X-Forwarded-Proto",
+    "Forwarded",
+)
 
 PARTICIPANTS = {
     "demo-participant-a": "Participant A (fictional)",
@@ -145,6 +152,12 @@ def restrict_to_local_development():
     if not (current_app.debug or current_app.testing):
         abort(404)
     if request.remote_addr not in LOOPBACK_ADDRESSES:
+        abort(404)
+    # A port forwarder or proxy on this computer (for example GitHub
+    # Codespaces) makes remote requests arrive from 127.0.0.1. Refuse them.
+    if os.environ.get("CODESPACES") == "true" or any(
+        header in request.headers for header in PROXY_HEADERS
+    ):
         abort(404)
     if request.method == "POST":
         token = request.form.get("csrf_token", "")
