@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% if state == "not_open_yet" %}
+    {% set page_title = "This survey is not open yet" %}
+{% else %}
+    {% set page_title = "This survey is closed" %}
+{% endif %}
+
+{% block main %}
+    <h1>{{ page_title }}</h1>
+    {% if state == "not_open_yet" %}
+        {% if opens_at %}
+            <p>The survey opens on {{ opens_at }}. Come back then and sign in with the access code from your invitation.</p>
+        {% else %}
+            <p>Come back later and sign in with the access code from your invitation.</p>
+        {% endif %}
+    {% else %}
+        <p>You can no longer answer or submit the ONS Well-being Survey.</p>
+        <p>Answers that were not submitted before the survey closed have not been sent.</p>
+    {% endif %}
+    {% if config.SUPPORT_CONTACT %}
+        <p>If you have a question, contact {{ config.SUPPORT_CONTACT }}.</p>
+    {% endif %}
+{% endblock %}

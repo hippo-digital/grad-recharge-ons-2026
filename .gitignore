@@ -6,3 +6,6 @@ __pycache__/
 htmlcov/
 .env
 instance/
+coverage.xml
+access_codes.csv
+*.dbcoverage.xml

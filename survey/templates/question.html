@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "components/radios/_macro.njk" import onsRadios %}
+{% from "components/button/_macro.njk" import onsButton %}
+
+{% set page_title = ("Error: " if error else "") ~ "Question " ~ question.number ~ " of " ~ total %}
+
+{% set radios = [] %}
+{% for score in range(0, 11) %}
+    {% if score == 0 %}
+        {% set label = "0 – " ~ question.low_label %}
+    {% elif score == 10 %}
+        {% set label = "10 – " ~ question.high_label %}
+    {% else %}
+        {% set label = score | string %}
+    {% endif %}
+    {% set radios = radios.append({
+        "id": "score-" ~ score,
+        "value": score | string,
+        "label": { "text": label }
+    }) %}
+{% endfor %}
+
+{% block main %}
+    <form method="post" novalidate>
+        <p class="ons-u-fs-s ons-u-mb-xs">Question {{ question.number }} of {{ total }}</p>
+        {{
+            onsRadios({
+                "id": "score",
+                "name": "score",
+                "legend": question.text,
+                "legendIsQuestionTitle": true,
+                "description": "Answer on a scale from 0 to 10, where 0 is “" ~ question.low_label | lower ~ "” and 10 is “" ~ question.high_label | lower ~ "”.",
+                "radios": radios,
+                "value": value | string if value is not none else none,
+                "error": { "id": "score-error", "text": error } if error else none
+            })
+        }}
+        {{
+            onsButton({
+                "text": "Save and return to check answers" if changing else "Continue",
+                "classes": "ons-u-mt-l"
+            })
+        }}
+    </form>
+{% endblock %}
