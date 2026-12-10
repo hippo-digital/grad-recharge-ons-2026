@@ -1,7 +1,10 @@
 """Command-line tool: create participant accounts and a distribution CSV.
 
-Participant accounts use passwordless authentication.
-Magic-link tokens are generated separately when participants request sign-in.
+Each account gets a participant ID and a secret access code. The database
+stores only a hash of the access code. The CSV holds the plaintext codes,
+so treat it as secret.
+
+    uv run python -m survey.generate_participants --batch wave-1
 """
 
 import argparse
@@ -16,13 +19,13 @@ from survey.auth.participants import generate_participants, utc_now
 COLLECTION = "participants"
 DEFAULT_COUNT = 1000
 DEFAULT_OUTPUT_DIR = Path("output")
-CSV_FIELDS = ["participant_id", "batch"]
+CSV_FIELDS = ["participant_id", "access_code", "batch"]
 BATCH_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Create passwordless participant accounts and a CSV."
+        description="Create participant accounts and a CSV of their access codes."
     )
     parser.add_argument(
         "--count",
@@ -96,6 +99,7 @@ def run(args, collection) -> Path:
         (
             {
                 "participant_id": participant.participant_id,
+                "access_code": participant.access_code,
                 "batch": args.batch,
             }
             for participant in participants
@@ -115,7 +119,10 @@ def run(args, collection) -> Path:
 
     print(f"Saved {len(participants)} accounts to the '{COLLECTION}' collection.")
     print(f"Wrote participant details to {output}")
-    print("The CSV contains participant IDs only, not passwords or tokens.")
+    print(
+        "This file contains access codes. Share it only through an approved "
+        "secure channel, and delete it after use."
+    )
 
     return output
 
