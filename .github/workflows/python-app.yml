@@ -1,4 +1,5 @@
-# Lints, checks formatting, runs tests with coverage and audits dependencies
+# Lints, checks formatting, scans for security issues, runs tests with coverage
+# and audits dependencies
 name: Python application
 
 on:
@@ -32,6 +33,10 @@ jobs:
 
     - name: Check formatting with black
       run: uv run --with black black --check .
+
+    - name: Security scan with bandit
+      # Fails the build on medium or high severity issues.
+      run: uv run --with bandit bandit -r survey scripts --severity-level medium
 
     - name: Test with pytest and coverage
       run: |

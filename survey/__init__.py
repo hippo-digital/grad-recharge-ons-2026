@@ -8,9 +8,11 @@ DESIGN_SYSTEM_TEMPLATES = Path(__file__).parent / "design_system"
 
 def create_app(config: dict | None = None) -> Flask:
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
+    app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY")
     if config:
         app.config.update(config)
+    if not app.config["SECRET_KEY"]:
+        raise RuntimeError("FLASK_SECRET_KEY is not set. Add it to your .env file.")
 
     # The app's own templates come first. Then Jinja looks in the
     # ONS Design System templates, for example "components/button/_macro.njk".
