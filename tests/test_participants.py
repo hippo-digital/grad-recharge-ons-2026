@@ -3,6 +3,7 @@ import re
 import stat
 
 import pytest
+from fakes import FakeCollection
 
 from survey import generate_participants as cli
 from survey.auth.participants import (
@@ -13,38 +14,13 @@ from survey.auth.participants import (
     generate_participant_id,
     generate_participants,
     normalise_code,
+    sign_in_link,
 )
 from survey.auth.passwords import verify_password
 
 CHAR = f"[{ALPHABET}]"
 ID_RE = re.compile(rf"^{CHAR}{{4}}-{CHAR}{{4}}-{CHAR}{{4}}$")
 CODE_RE = re.compile(rf"^{CHAR}{{4}}-{CHAR}{{4}}-{CHAR}{{4}}-{CHAR}{{4}}$")
-
-
-class FakeCollection:
-    """Stands in for a pymongo collection."""
-
-    def __init__(self, existing_ids=(), fail_insert=False):
-        self.docs = [{"participant_id": i} for i in existing_ids]
-        self.fail_insert = fail_insert
-        self.indexes = []
-
-    def create_index(self, key, unique=False):
-        self.indexes.append((key, unique))
-
-    def distinct(self, key):
-        return [d[key] for d in self.docs]
-
-    def find_one(self, query):
-        return next(
-            (d for d in self.docs if all(d.get(k) == v for k, v in query.items())),
-            None,
-        )
-
-    def insert_many(self, docs):
-        if self.fail_insert:
-            raise RuntimeError("database unavailable")
-        self.docs.extend(docs)
 
 
 # Generating IDs and access codes
@@ -147,6 +123,8 @@ def args(tmp_path, *extra):
         "3",
         "--batch",
         "wave-1",
+        "--base-url",
+        "https://survey.example",
         "--output",
         str(tmp_path / "out.csv"),
         *extra,
@@ -167,9 +145,12 @@ def test_cli_writes_db_records_and_csv(tmp_path):
         rows = list(csv.DictReader(file))
 
     assert len(rows) == 3
-    assert list(rows[0]) == ["participant_id", "access_code", "batch"]
+    assert list(rows[0]) == ["participant_id", "access_code", "sign_in_link", "batch"]
     for row in rows:
         assert CODE_RE.match(row["access_code"])
+        assert row["sign_in_link"] == sign_in_link(
+            "https://survey.example", row["participant_id"], row["access_code"]
+        )
         record = collection.find_one({"participant_id": row["participant_id"]})
         assert record["batch"] == "wave-1"
         assert row["access_code"] not in str(record)
@@ -180,7 +161,10 @@ def test_cli_writes_db_records_and_csv(tmp_path):
 def test_cli_default_output_path(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
-    cli.main(["--count", "1", "--batch", "b1"], collection=FakeCollection())
+    cli.main(
+        ["--count", "1", "--batch", "b1", "--base-url", "http://localhost:5000"],
+        collection=FakeCollection(),
+    )
 
     [output] = (tmp_path / "output").glob("participants-b1-*.csv")
     assert stat.S_IMODE(output.stat().st_mode) == 0o600
@@ -193,7 +177,10 @@ def test_cli_removes_csv_if_database_insert_fails(tmp_path):
     assert not (tmp_path / "out.csv").exists()
 
 
-@pytest.mark.parametrize("bad", [["--count", "0"], ["--batch", "../etc"]])
+@pytest.mark.parametrize(
+    "bad",
+    [["--count", "0"], ["--batch", "../etc"], ["--base-url", "localhost:5000"]],
+)
 def test_cli_rejects_bad_arguments(tmp_path, bad):
     with pytest.raises(SystemExit):
         cli.parse_args(args(tmp_path) + bad)
@@ -201,4 +188,25 @@ def test_cli_rejects_bad_arguments(tmp_path, bad):
 
 def test_cli_requires_batch():
     with pytest.raises(SystemExit):
-        cli.parse_args([])
+        cli.parse_args(["--base-url", "http://localhost:5000"])
+
+
+def test_cli_requires_base_url(monkeypatch):
+    monkeypatch.delenv("BASE_URL", raising=False)
+    with pytest.raises(SystemExit):
+        cli.parse_args(["--batch", "wave-1"])
+
+
+def test_cli_reads_base_url_from_environment(monkeypatch):
+    monkeypatch.setenv("BASE_URL", "http://localhost:5000")
+    assert cli.parse_args(["--batch", "wave-1"]).base_url == "http://localhost:5000"
+
+
+def test_sign_in_link():
+    link = sign_in_link(
+        "http://localhost:5000/", "K7QM-4XRP-9TBD", "8YES-SZEJ-V7M9-4YSE"
+    )
+    assert link == (
+        "http://localhost:5000/sign-in"
+        "?participant_id=K7QM-4XRP-9TBD&access_code=8YES-SZEJ-V7M9-4YSE"
+    )

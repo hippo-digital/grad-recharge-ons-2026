@@ -14,12 +14,14 @@ import re
 import sys
 from pathlib import Path
 
-from survey.auth.participants import generate_participants, utc_now
+from dotenv import load_dotenv
+
+from survey.auth.participants import generate_participants, sign_in_link, utc_now
 
 COLLECTION = "participants"
 DEFAULT_COUNT = 1000
 DEFAULT_OUTPUT_DIR = Path("output")
-CSV_FIELDS = ["participant_id", "access_code", "batch"]
+CSV_FIELDS = ["participant_id", "access_code", "sign_in_link", "batch"]
 BATCH_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
 
 
@@ -39,6 +41,12 @@ def parse_args(argv=None):
         help="label for this batch, for example wave-1",
     )
     parser.add_argument(
+        "--base-url",
+        default=os.getenv("BASE_URL"),
+        help="public URL of the survey app, for example http://localhost:5000 "
+        "(default: BASE_URL in .env)",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         help="CSV file to write (default: output/participants-<batch>-<time>.csv)",
@@ -49,6 +57,10 @@ def parse_args(argv=None):
         parser.error("--count must be at least 1")
     if not BATCH_PATTERN.match(args.batch):
         parser.error("--batch must be 1-50 letters, digits, '-' or '_'")
+    if not args.base_url:
+        parser.error("set BASE_URL in .env or pass --base-url")
+    if not args.base_url.startswith(("https://", "http://")):
+        parser.error("the base URL must start with https:// or http://")
 
     return args
 
@@ -100,6 +112,9 @@ def run(args, collection) -> Path:
             {
                 "participant_id": participant.participant_id,
                 "access_code": participant.access_code,
+                "sign_in_link": sign_in_link(
+                    args.base_url, participant.participant_id, participant.access_code
+                ),
                 "batch": args.batch,
             }
             for participant in participants
@@ -128,6 +143,7 @@ def run(args, collection) -> Path:
 
 
 def main(argv=None, collection=None) -> int:
+    load_dotenv()
     args = parse_args(argv)
     run(args, collection if collection is not None else get_collection())
     return 0

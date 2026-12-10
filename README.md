@@ -37,32 +37,48 @@ The `--debug` option reloads the app when you change the code. Use it only on yo
 uv run pytest
 ```
 
+## Settings
+
+Put these in a `.env` file in the project folder. Don't commit it.
+
+| Setting | Example | Used for |
+|---|---|---|
+| `MONGODB_URI` | `mongodb+srv://user:pass@cluster.mongodb.net/` | The database |
+| `FLASK_SECRET_KEY` | A long random string | Signing the session cookie |
+| `BASE_URL` | `http://localhost:5000` | The start of each sign-in link. In Codespaces, use the forwarded address, for example `https://<name>-5000.app.github.dev`. In production, use the real address. |
+
 ## Create participant accounts
 
-The survey operations team creates participant accounts in batches. The recruitment team then emails each participant their sign-in details.
-
-You need a `.env` file with `MONGODB_URI`. Then run:
+The survey operations team creates participant accounts in batches. The recruitment team then emails each participant their sign-in details. The app stores no email addresses.
 
 ```sh
-uv run python -m survey.generate_participants --batch wave-1 --base-url https://<survey-url>
+uv run python -m survey.generate_participants --batch wave-1
 ```
 
 | Option | Meaning |
 |---|---|
 | `--batch` | Required. A label for this batch, for example `wave-1`. Letters, digits, `-` and `_`. |
-| `--base-url` | Required. The public URL of the survey app. You can set `SURVEY_BASE_URL` instead. |
+| `--base-url` | The start of the sign-in links. The default is `BASE_URL` from `.env`. |
 | `--count` | The number of accounts. The default is 1000. |
 | `--output` | The CSV file to write. The default is `output/participants-<batch>-<time>.csv`. |
 
 The tool:
 
-- Gives each participant a random ID, for example `K7QM-4XRP-9TBD`, and a random 16-character password. The IDs and passwords do not use characters that are easy to confuse (`0`/`O`, `1`/`I`/`L`).
-- Saves each account in the `participants` collection with the password hashed with Argon2id. The database never holds a plaintext password.
-- Writes a CSV with the columns `participant_id`, `password`, `sign_in_link` and `batch`. The sign-in link fills in the participant ID. It does not contain the password.
+- Gives each participant a random participant ID, for example `K7QM-4XRP-9TBD`, and a random access code, for example `8YES-SZEJ-V7M9-4YSE`. They do not use characters that are easy to confuse (`0`/`O`, `1`/`I`/`L`).
+- Saves each account in the `participants` collection: `participant_id`, `access_code_hash` (Argon2id), `batch`, `created_at` and `survey_completed`. The database never holds a plaintext access code.
+- Writes a CSV with the columns `participant_id`, `access_code`, `sign_in_link` and `batch`.
 
 Each run adds a new batch. It does not change existing accounts. 1000 accounts take about 40 seconds.
 
-**The CSV contains passwords.** Only its owner can read it, and `output/` is in `.gitignore`. Share it only through an approved secure channel, and delete it after use. If you lose it, you cannot get the passwords back from the database. Create a new batch instead.
+**The CSV contains access codes, and each sign-in link contains one.** Anyone with a link can sign in as that participant. Only the file's owner can read it, and `output/` is in `.gitignore`. Share it only through an approved secure channel, and delete it after use. If you lose it, you cannot get the codes back from the database. Create a new batch instead.
+
+## How participants sign in
+
+1. The participant opens their sign-in link. The sign-in page opens with the participant ID and access code filled in.
+2. They select **Start survey**. If the link doesn't work, they can type the ID and code from the email instead. Lower case, spaces and missing hyphens are fine.
+3. The app checks the code against the hash and signs them in.
+
+A participant can sign in again until they submit the survey. After that, sign-in shows "You have already completed this survey".
 
 ## Project structure
 
@@ -74,8 +90,9 @@ Each run adds a new batch. It does not change existing accounts. 1000 accounts t
 | `survey/templates/index.html` | The example page. |
 | `survey/design_system/` | The ONS Design System templates. Don't edit these files. |
 | `survey/generate_participants.py` | The tool that creates participant accounts and the CSV of sign-in details. |
-| `survey/auth/participants.py` | Generates participant IDs and passwords. |
-| `survey/auth/passwords.py` | Hashes and checks passwords with Argon2id. |
+| `survey/auth/participants.py` | Generates participant IDs, access codes and sign-in links, and checks codes at sign-in. |
+| `survey/auth/passwords.py` | Hashes and checks access codes with Argon2id. |
+| `survey/auth/routes.py` | The sign-in page. |
 | `scripts/update_design_system.py` | Downloads a different version of the Design System templates. |
 | `tests/` | The tests. `conftest.py` has the `app` and `client` fixtures. |
 | `.github/workflows/` | Put your GitHub Actions workflows here. |

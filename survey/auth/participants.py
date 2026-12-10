@@ -8,6 +8,7 @@ personal details are stored.
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 from survey.auth.passwords import hash_password, verify_password
 
@@ -47,6 +48,15 @@ def format_participant_id(participant_id: str) -> str:
     """Turn typed input into the stored ID format, for example 'K7QM-4XRP-9TBD'."""
     code = normalise_code(participant_id)
     return "-".join(code[i : i + GROUP] for i in range(0, len(code), GROUP))
+
+
+def sign_in_link(base_url: str, participant_id: str, access_code: str) -> str:
+    """Return the link that opens the sign-in page with both fields filled in.
+
+    The link contains the access code, so anyone who has it can sign in.
+    """
+    query = urlencode({"participant_id": participant_id, "access_code": access_code})
+    return f"{base_url.rstrip('/')}/sign-in?{query}"
 
 
 @dataclass(frozen=True)
